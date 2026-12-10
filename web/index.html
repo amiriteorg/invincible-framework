@@ -29,6 +29,12 @@
 <section class="hero">
   <h1>Agents that ship work you can prove.</h1>
   <p>The engineering standard and control kit for coding agents. One standard every agent follows, a CLI that records what actually ran, {{SKILLCOUNT}} task skills, guard and stop hooks for Claude Code, Codex, Gemini CLI and Goose, native support in Antigravity and OpenCode, and a pinned CI gate. Plain files in <code>.agents/</code>; Python and git are the only runtime.</p>
+  <p class="label">Give this to your agent</p>
+  <div class="cmd prompt" role="group" aria-label="Prompt for your agent">
+    <code id="prompt">Install Invincible in this repository: run curl -fsSL https://invincible.run/install | sh, then follow .agents/BOOTSTRAP.md and report what you verified.</code>
+    <button type="button" class="copy" data-copy="#prompt" hidden>Copy</button>
+  </div>
+  <p class="label">Or run it yourself</p>
   <div class="cmd" role="group" aria-label="Install command">
     <code id="cmd">curl -fsSL https://invincible.run/install | sh</code>
     <button type="button" class="copy" data-copy="#cmd" hidden>Copy</button>
@@ -89,15 +95,17 @@
 
 <section id="install">
   <h2>Install</h2>
+  <p class="note">With no options, the installer applies the recommended setup: every agent installed on the machine or configured in the repository is wired (<code>--agents auto</code>), the stop gate is on, and git hooks are enabled. The agent then completes <a href="/kit/BOOTSTRAP.md"><code>.agents/BOOTSTRAP.md</code></a>: real gate commands, the charter filled from evidence, a code map and a recorded baseline.</p>
   <dl class="pairs">
     <div><dt><code>--target &lt;dir&gt;</code></dt><dd>Repository to install into. Default: the current directory.</dd></div>
+    <div><dt><code>--minimal</code></dt><dd>The kit only: no agent hooks, no git hooks.</dd></div>
     <div><dt><code>--hooks</code></dt><dd>Pre-commit secret guard and pre-push fast gate.</dd></div>
     <div><dt><code>--ci</code></dt><dd>Adds <code>.github/workflows/agent-verify.yml</code> with pinned scanners.</dd></div>
-    <div><dt><code>--agents &lt;list&gt;</code></dt><dd>Wires <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>agy</code>, <code>opencode</code>: guard hooks and instruction files, keeping your settings.</dd></div>
+    <div><dt><code>--agents &lt;list&gt;</code></dt><dd>Wires <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>agy</code>, <code>opencode</code>, or <code>auto</code>: guard, edit-check and stop hooks plus instruction files, keeping your settings.</dd></div>
     <div><dt><code>--stop-gate</code></dt><dd>With <code>--agents</code>: the agent cannot finish until evidence covers its changes.</dd></div>
     <div><dt><code>--force</code></dt><dd>Overwrites kit-owned config. Never touches your <code>AGENTS.md</code> text.</dd></div>
   </dl>
-  <div class="cmd small"><code>curl -fsSL https://invincible.run/install | sh -s -- --hooks --ci --agents claude,codex,gemini --stop-gate</code></div>
+  <div class="cmd small"><code>curl -fsSL https://invincible.run/install | sh -s -- --agents claude,codex --ci</code></div>
   <p class="note after">Re-run to upgrade. The installer checks the kit's SHA-256 before writing, appends one marked section to <code>AGENTS.md</code>, and writes a starter <code>engineering.json</code> from your build files. Then run <code>./.agents/bin/eng doctor</code> and fill the TODOs in <code>AGENTS.md</code>. To review first, download the <a href="/invincible-kit.tar.gz">tarball</a> (<a href="/invincible-kit.tar.gz.sha256">sha256</a>) or <a href="/invincible-kit.zip">zip</a> and run its <code>install.sh</code>.</p>
 </section>
 

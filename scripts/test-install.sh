@@ -51,6 +51,16 @@ grep -q "eng:begin" "$WORK/fresh/AGENTS.md" || fail "AGENTS.md has no engineerin
 "$WORK/fresh/.agents/bin/eng" --root "$WORK/fresh" doctor > /dev/null || fail "eng doctor failed after install"
 echo "ok"
 
+echo "== default is the recommended setup; --minimal wires nothing"
+[ "$(git -C "$WORK/fresh" config --get core.hooksPath)" = ".agents/hooks" ] || fail "default did not enable git hooks"
+grep -q "auto-detected agents" "$WORK/fresh.log" || { cat "$WORK/fresh.log"; fail "default did not auto-detect agents"; }
+[ -f "$WORK/fresh/.agents/BOOTSTRAP.md" ] || fail "BOOTSTRAP.md missing"
+newrepo minimal
+install --target "$WORK/minimal" --minimal > "$WORK/minimal.log" 2>&1 || { cat "$WORK/minimal.log"; fail "--minimal failed"; }
+[ -z "$(git -C "$WORK/minimal" config --get core.hooksPath || true)" ] || fail "--minimal enabled git hooks"
+grep -q "auto-detected" "$WORK/minimal.log" && fail "--minimal wired agents"
+echo "ok"
+
 echo "== refuses a tampered archive and writes nothing"
 newrepo tampered
 printf 'tampered' >> "$WORK/serve/invincible-kit.tar.gz"

@@ -5,9 +5,8 @@
 The engineering standard and control kit for coding agents, published at **https://invincible.run**.
 
 ```sh
-curl -fsSL https://invincible.run/install | sh                                  # into the current repo
-curl -fsSL https://invincible.run/install | sh -s -- --hooks --ci \
-  --agents claude,codex,gemini,goose,agy,opencode --stop-gate                    # wire every agent
+curl -fsSL https://invincible.run/install | sh               # recommended: wires every agent found, stop gate, git hooks
+curl -fsSL https://invincible.run/install | sh -s -- --minimal  # the kit alone
 ```
 
 It installs into `.agents/`: the standard every agent follows (`STANDARD.md`), the `eng` CLI
@@ -15,6 +14,10 @@ It installs into `.agents/`: the standard every agent follows (`STANDARD.md`), t
 release-check, check-file), 17 task skills (including Apple, Android, web and backend), guard and stop-gate hooks for Claude Code, Codex, Gemini CLI and
 Goose (Antigravity and OpenCode read it natively), and a pinned CI workflow. Python 3.11+ and git
 are the only runtime. Other harnesses implement [`kit/references/harness-contract.md`](kit/references/harness-contract.md).
+
+To set up a repository through an agent, give it: *Install Invincible in this repository: run
+`curl -fsSL https://invincible.run/install | sh`, then follow `.agents/BOOTSTRAP.md` and report what you
+verified.*
 
 Invincible combines the CREED `eng` kit (1.1.1) with the agentic engineering standard; see
 [`kit/CHANGELOG.md`](kit/CHANGELOG.md). What it does not verify is listed in

@@ -132,3 +132,8 @@ details > .prose, details > ul { padding-bottom: 16px; }
 .table-wrap tbody th { font-weight: 600; white-space: nowrap; }
 .table-wrap td { color: var(--muted); }
 .table-wrap code { font-size: 12px; }
+
+.label { margin: 28px 0 0; font-size: 13px; color: var(--muted); }
+.label + .cmd { margin-top: 8px; }
+.cmd.prompt code { white-space: normal; font-family: var(--sans); font-size: 14px; line-height: 1.5; }
+.cmd.prompt code::before { content: none; }

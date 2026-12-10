@@ -1,13 +1,18 @@
 #!/bin/sh
 # Install or upgrade the Invincible kit in a repository:
 #
-#   curl -fsSL https://invincible.run/install | sh
-#   curl -fsSL https://invincible.run/install | sh -s -- --target ../app --hooks --ci --agents claude,codex,gemini --stop-gate
+#   curl -fsSL https://invincible.run/install | sh                      # recommended setup
+#   curl -fsSL https://invincible.run/install | sh -s -- --minimal      # kit only, nothing wired
+#   curl -fsSL https://invincible.run/install | sh -s -- --target ../app --agents claude,codex --ci
+#
+# With no --agents and no --minimal, the recommended setup is applied: --agents auto (every agent CLI
+# installed here or configured in the repository), --stop-gate and --hooks.
 #
 #   --target <dir>   repository to install into (default: the current directory)
+#   --minimal        install the kit only: no agent hooks, no git hooks
 #   --hooks          set core.hooksPath to .agents/hooks (pre-commit guard, pre-push fast gate)
 #   --ci             add .github/workflows/agent-verify.yml if absent
-#   --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode (comma-separated)
+#   --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode or auto (comma-separated)
 #   --guard <list>   same as --agents
 #   --stop-gate      with --guard: agents cannot finish until evidence covers their changes
 #   --claude-guard   same as --guard claude
@@ -22,21 +27,32 @@ set -eu
 BASE=${INVINCIBLE_BASE:-https://invincible.run}
 TARGET=.
 PASS=""
+MINIMAL=0
+CHOSE_AGENTS=0
+CHOSE_HOOKS=0
 
 fail() { echo "invincible: $*" >&2; exit 1; }
 
 while [ $# -gt 0 ]; do
   case "$1" in
     --target) [ $# -ge 2 ] || fail "--target needs a directory"; TARGET=$2; shift 2 ;;
-    --hooks|--ci|--claude-guard|--stop-gate|--force) PASS="$PASS $1"; shift ;;
+    --minimal) MINIMAL=1; shift ;;
+    --hooks) CHOSE_HOOKS=1; PASS="$PASS $1"; shift ;;
+    --claude-guard) CHOSE_AGENTS=1; PASS="$PASS $1"; shift ;;
+    --ci|--stop-gate|--force) PASS="$PASS $1"; shift ;;
     --agents|--guard)
       [ $# -ge 2 ] || fail "$1 needs a list such as claude,codex,gemini"
       case "$2" in *[!a-z,]*|'') fail "$1 takes agent names: claude,codex,gemini,goose,agy,opencode" ;; esac
-      PASS="$PASS --agents $2"; shift 2 ;;
-    -h|--help) echo "usage: sh -s -- [--target <dir>] [--hooks] [--ci] [--agents <list>] [--stop-gate] [--force]"; exit 0 ;;
+      CHOSE_AGENTS=1; PASS="$PASS --agents $2"; shift 2 ;;
+    -h|--help) echo "usage: sh -s -- [--target <dir>] [--minimal] [--hooks] [--ci] [--agents <list>|auto] [--stop-gate] [--force]"; exit 0 ;;
     *) fail "unknown argument: $1" ;;
   esac
 done
+
+if [ "$MINIMAL" = 0 ] && [ "$CHOSE_AGENTS" = 0 ]; then
+  PASS="$PASS --agents auto --stop-gate"
+  [ "$CHOSE_HOOKS" = 1 ] || PASS="$PASS --hooks"
+fi
 
 [ -d "$TARGET" ] || fail "no such directory: $TARGET"
 for tool in tar python3 git; do

@@ -159,7 +159,7 @@ writeFileSync(join(out, 'llms.txt'), [
   '',
   `> The engineering standard and control kit for coding agents (version ${version}): a standard every agent follows, the \`eng\` CLI that records hash-chained evidence, ${skills.length} task skills, git and Claude Code guard hooks, and a pinned CI gate.`,
   '',
-  `Install into the current repository: \`curl -fsSL ${ORIGIN}/install | sh\``,
+  `Install into the current repository: \`curl -fsSL ${ORIGIN}/install | sh\`, then follow \`.agents/BOOTSTRAP.md\` to finish setup and report what you verified.`,
   '',
   '## Start here',
   '',

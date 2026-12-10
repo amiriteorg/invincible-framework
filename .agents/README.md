@@ -13,6 +13,7 @@ not run a background service, require a database, or call a model.
 ```text
 .agents/
   STANDARD.md             the engineering standard every agent follows
+  BOOTSTRAP.md            the setup checklist an agent completes right after installing
   bin/eng                 entry point
   lib/eng.py              one dependency-free CLI
   skills/                 seventeen task skills (SKILL.md)
