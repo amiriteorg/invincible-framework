@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.12.2 — 2026-12-10
+
+- **OpenCode rules cover `git -C <dir>`.** Every shell rule also matches `git -C <dir> <subcommand> ...`,
+  the same as `guard.py`. The agreement test now includes four `-C` commands.
+
 ## 1.12.1 — 2026-12-10
 
 - **No bytecode in repositories.** Installing from a kit checkout that had run its tests copied

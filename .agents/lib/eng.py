@@ -3067,8 +3067,8 @@ def opencode_rules():
 
     Checked live against OpenCode 2.4.5: the shell tool is `shell`, file writes are gated as `edit`,
     compound commands are matched per command, `*` matches any text, and the last matching rule
-    wins. Globs are coarser than guard.py: combined short flags (`-an`) and `git -C dir ...` are
-    not matched."""
+    wins. Globs are coarser than guard.py: combined short flags (`-an`) and other global options
+    (`git -c k=v ...`) are not matched."""
     rules = []
     deny = _positions("git add", ["-A", "--all", "-u", "--update", ".", ":/"])
     for sub in ("commit", "push", "merge", "am", "rebase"):
@@ -3079,6 +3079,9 @@ def opencode_rules():
     ask += _positions("git clean", ["-f", "-fd", "-df", "-fdx", "-dfx", "-xdf", "-fx", "-xf", "--force"])
     ask += _positions("git checkout", [".", ":/"]) + _positions("git restore", [".", ":/"])
     ask += _positions("git push", ["-f", "--force", "--mirror"]) + ["git push *--force-with-lease*"]
+    # `git -C <dir> <sub> ...` runs the same subcommand elsewhere.
+    deny += [f"git -C * {r[4:]}" for r in deny]
+    ask += [f"git -C * {r[4:]}" for r in ask]
     rules += [{"action": "shell", "resource": r, "effect": "deny"} for r in deny]
     rules += [{"action": "shell", "resource": r, "effect": "ask"} for r in ask]
     rules += [{"action": "edit", "resource": r, "effect": "deny"} for r in ("*.agents/evidence/*", "*.eng-evidence/*")]

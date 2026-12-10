@@ -74,7 +74,7 @@ OpenCode 2.4.5 on 2026-12-10 found:
 - the last matching rule wins.
 
 The installer therefore puts the rules last and moves them back there on every rerun. Glob rules are
-coarser than `guard.py`: they miss combined short flags (`-an`), `git -C dir ...` and shell writes
+coarser than `guard.py`: they miss combined short flags (`-an`), other global options (`git -c k=v ...`) and shell writes
 into the evidence directory. `tests/test_eng.py` checks that the rules and `guard.py` decide the same
 way for the commands both cover.
 

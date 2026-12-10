@@ -1149,7 +1149,8 @@ class HarnessHookTests(EngTestCase):
                     "git commit -m x --no-verify", "git commit -n -m x", "git push --no-verify origin main",
                     "git stash", "git stash push -m x", "git reset --hard HEAD~1", "git clean -fd",
                     "git checkout .", "git restore .", "git push --force origin x", "git push -f",
-                    "git push --force-with-lease origin x",
+                    "git push --force-with-lease origin x", "git -C ../other add -A",
+                    "git -C sub commit --no-verify -m x", "git -C sub reset --hard", "git -C sub add a.txt",
                     "git add a.txt", "git add .gitignore", "git stash list", "git commit -m 'note -n'",
                     "git push origin main", "git push --follow-tags", "git reset --soft HEAD~1",
                     "git clean -n", "git checkout main", "git restore src/a.py"]
