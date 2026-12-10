@@ -70,6 +70,8 @@ cp -R "$SELF/agent-hooks/." "$TARGET/.agents/agent-hooks/"
 cp "$SELF/STANDARD.md" "$TARGET/.agents/STANDARD.md"
 cp "$SELF/BOOTSTRAP.md" "$TARGET/.agents/BOOTSTRAP.md"
 chmod 755 "$TARGET/.agents/hooks/"* 2>/dev/null || true
+# A kit checkout that has run its tests holds Python bytecode; never ship it into a repository.
+find "$TARGET/.agents" -type d -name __pycache__ -prune -exec rm -rf {} + 2>/dev/null || true
 
 for f in semgrep.yml gitleaks.toml guard-allow.txt actions-allow.txt; do
   if [ ! -f "$TARGET/.agents/config/$f" ]; then

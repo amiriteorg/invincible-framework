@@ -2976,7 +2976,9 @@ def write_agents(root, force=False):
 
 def write_gitignore(root):
     path = Path(root) / ".gitignore"
-    needed = [EVIDENCE_DIR.as_posix() + "/", EVIDENCE_FALLBACK.as_posix() + "/", ".worktrees/"]
+    # Hooks import guard.py at run time, so Python writes bytecode under .agents/.
+    needed = [EVIDENCE_DIR.as_posix() + "/", EVIDENCE_FALLBACK.as_posix() + "/", ".worktrees/",
+              ".agents/**/__pycache__/"]
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     lines = text.splitlines()
     added = [n for n in needed if n not in lines]

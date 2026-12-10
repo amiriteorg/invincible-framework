@@ -56,9 +56,10 @@ not a proof of correctness or security.
 12. **Hooks are bypassable, and agent hooks are only as live as each harness.** `git commit
     --no-verify` skips the git hooks; CI is the enforcement point. Agent guard and stop-gate commands
     are executed in the kit's tests exactly as written into each config. Inside a live harness they
-    are proven for Claude Code only (guard, edit check and stop gate, 2026-12-10); Codex and Gemini CLI
-    live runs are pending an account model/auth, and Codex ignores project hooks until the project is
-    trusted (Gemini CLI restricts untrusted folders; whether it skips hooks there is unverified). Codex runs project hooks only after the user trusts them; inside its
+    are proven live for Claude Code (guard, edit check and stop gate) and Codex CLI 0.169 (guard and
+    stop gate; Codex needs project trust and per-hook `/hooks` trust), both on 2026-12-10. The Gemini CLI
+    live run is pending login. Gemini CLI restricts untrusted folders; whether it skips hooks there is
+    unverified. Codex runs project hooks only after the user trusts them; inside its
     read-only-`.agents/` sandbox, evidence goes to `.eng-evidence/` (verified with `codex sandbox`). OpenCode is guarded by declarative
     `permissions` rules, not a plugin: they were proven live in OpenCode 2.4.5 (deny `git add -A`, deny
     `--no-verify`, and an explicit `git add` still allowed, 2026-12-10). They are coarser than

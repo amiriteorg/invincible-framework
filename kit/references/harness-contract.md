@@ -80,8 +80,12 @@ way for the commands both cover.
 
 Live checks (2026-12-10): in real Claude Code sessions run with permissions bypassed, the guard denied
 `git add -A`, the post-edit hook reported a syntax error, and the stop gate sent the agent back to
-run `eng verify` before it could finish. Codex disables project-local configuration, hooks included,
-until the project is trusted (`codex exec --trust`); Gemini CLI restricts untrusted folders (it
+run `eng verify` before it could finish. In Codex CLI 0.169 with gpt-5.6-luna, the guard denied
+`git add -A .` and nothing was staged. The stop gate made the agent run `eng verify --profile fast`
+before it could finish. Codex passes `tool_name: "Bash"` with `tool_input.command`. This needed both
+approvals: project trust (`codex exec --trust`) and hook trust (`/hooks`; the test used
+`--dangerously-bypass-hook-trust`). With project trust alone, Codex skipped the hooks silently and
+ran `git add -A`. Gemini CLI restricts untrusted folders (it
 overrode the approval mode), so trust the folder before relying on its hooks.
 
 Claude Code, Codex and Gemini CLI configurations follow each tool's hook documentation, and Gemini's

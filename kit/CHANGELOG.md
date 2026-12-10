@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.12.1 — 2026-12-10
+
+- **No bytecode in repositories.** Installing from a kit checkout that had run its tests copied
+  `__pycache__/*.pyc` into `.agents/`, and six rollout branches committed them. The installer now removes
+  bytecode from `.agents/`, and `.gitignore` gets `.agents/**/__pycache__/`, because the hooks import
+  `guard.py` at run time. The published tarball never contained bytecode.
+- **Codex proven live.** In Codex CLI 0.169 the guard denied `git add -A .`, and the stop gate made the
+  agent run `eng verify` before it could finish. Codex needs project trust *and* per-hook trust
+  (`/hooks`). With project trust alone, it skipped the hooks without a warning. `BOOTSTRAP.md` now
+  tells the user to grant both.
+
 ## 1.12.0 — 2026-12-10
 
 - **OpenCode guard.** `--agents opencode` writes the guard's rules (deny `git add -A`, `--no-verify` and

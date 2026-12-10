@@ -6,3 +6,4 @@ node_modules/
 .worktrees/
 __pycache__/
 .eng-evidence/
+.agents/**/__pycache__/

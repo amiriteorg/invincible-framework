@@ -44,9 +44,11 @@ reason to loosen the linter.
 
 The installer wired the agents it found (`--agents`). Confirm the files it reported exist
 (`CLAUDE.md`, `.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json`, ...). Tell the user
-that two agents ignore a repository's hooks until it is trusted: Codex disables project-local
-configuration (including `.codex/hooks.json`) until they run `codex exec --trust` or approve the hooks
-with `/hooks`, and Gemini CLI restricts untrusted folders (it overrides the approval mode there), so they should
+that two agents ignore a repository's hooks until it is trusted: Codex needs two separate approvals.
+It ignores project-local configuration (including `.codex/hooks.json`) until the project is trusted
+(`codex exec --trust`). Even then it skips each hook until that exact hook is trusted, which is done
+with `/hooks` in the interactive CLI. Project trust alone is not enough: in a live check, Codex ran
+`git add -A` with no warning. Also, and Gemini CLI restricts untrusted folders (it overrides the approval mode there), so they should
 trust the folder for its hooks to apply reliably.
 
 ## 6. Record the baseline

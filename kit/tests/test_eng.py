@@ -1199,6 +1199,18 @@ class HarnessHookTests(EngTestCase):
         self.assertIn("no agents detected", res.stdout)
         self.assertFalse((self.tmp / ".codex").exists())
 
+    def test_install_copies_no_bytecode_and_ignores_it(self):
+        kit = Path(tempfile.mkdtemp(prefix="eng-kit-")) / "kit"
+        self.addCleanup(shutil.rmtree, kit.parent, ignore_errors=True)
+        shutil.copytree(KIT, kit, ignore=shutil.ignore_patterns("__pycache__"))
+        for sub in ("agent-hooks", "lib"):
+            (kit / sub / "__pycache__").mkdir()
+            (kit / sub / "__pycache__" / "guard.cpython-311.pyc").write_bytes(b"x")
+        res = run([str(kit / "install.sh"), "--target", str(self.tmp)], cwd=kit)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(list((self.tmp / ".agents").rglob("__pycache__")), [])
+        self.assertIn(".agents/**/__pycache__/", (self.tmp / ".gitignore").read_text().splitlines())
+
     def test_bootstrap_checklist_is_installed(self):
         self.install()
         text = (self.tmp / ".agents" / "BOOTSTRAP.md").read_text()
