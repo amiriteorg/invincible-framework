@@ -104,6 +104,36 @@ class HeredocTests(unittest.TestCase):
         self.assertEqual(self.decision(f'echo "$(rm -rf {ev})"'), "deny")
         self.assertEqual(self.decision("echo `git add -A`"), "deny")
 
+    def test_parsing_edges_found_by_mutation_testing(self):
+        # An escaped quote does not end a quoted message, so what follows is still message text.
+        self.assertIsNone(self.decision('git commit -m "say \\" ; git add -A"'))
+        # An escaped separator outside quotes is literal text, not a new command.
+        self.assertIsNone(self.decision("echo a\\; git add -A"))
+        # && and || without spaces still separate commands.
+        self.assertEqual(self.decision("git status&&git add -A"), "deny")
+        self.assertEqual(self.decision("false||git add -A"), "deny")
+        # Wrappers and git global options do not hide the subcommand.
+        self.assertEqual(self.decision("sudo git add -A"), "deny")
+        self.assertEqual(self.decision("git --no-pager add -A"), "deny")
+        # Quoted arguments are unquoted before matching.
+        self.assertEqual(self.decision('git add "."'), "deny")
+        # Other tools with an `add` command are not git.
+        self.assertIsNone(self.decision("pnpm add ."))
+        # A heredoc body is data even when it spells a forbidden command, on any of its lines.
+        self.assertIsNone(self.decision("cat <<EOF\ngit add -A\nEOF"))
+        self.assertIsNone(self.decision("cat <<EOF\nfirst line\ngit add -A\nEOF"))
+        # Single quotes do not process backslashes: 'a\' closes, so the next command is real.
+        self.assertEqual(self.decision("echo 'a\\' ; git add -A"), "deny")
+        # An escaped quote right before the closing quote, then a real command.
+        self.assertEqual(self.decision('echo "a\\"" ; git add -A'), "deny")
+        # An escaped separator followed by a real separator.
+        self.assertEqual(self.decision("echo a\\;; git add -A"), "deny")
+
+    def test_trailing_backslash_does_not_crash(self):
+        for command in ('echo "abc\\', "echo abc\\", "cat <<EOF\nno terminator"):
+            res = call({"tool_name": "Bash", "tool_input": {"command": command}}, "claude")
+            self.assertEqual((res.returncode, res.stdout), (0, ""), (command, res.stderr))
+
     def test_commands_after_heredoc_are_still_checked(self):
         self.assertEqual(self.decision("cat <<EOF > notes.txt\nhello\nEOF\ngit add -A"), "deny")
 

@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.7.1 — 2026-12-10
+
+- **Guard tests found by `eng mutate`.** Running the new mutation tester on the guard showed 22 of 80
+  mutants surviving. New tests pin escaped quotes and separators, `&&`/`||` without spaces, `sudo` and
+  git global options, quoted arguments, non-git `add` commands, multi-line heredoc bodies, single-quote
+  backslashes, and inputs that must not crash (trailing backslash, unterminated heredoc). Now 72/80
+  killed; the 8 survivors only change message-buffer text or are provably equivalent. Behavior of the
+  guard is unchanged: every new test passed on the existing code.
+
 ## 1.7.0 — 2026-12-10
 
 - **Mutation testing.** `eng mutate <file.py> --test "<command>"` (after mutmut and Stryker) flips
