@@ -2123,17 +2123,23 @@ def cmd_provenance(args):
         print("eng provenance: not an in-toto v1 statement with a SLSA v1 predicate")
         return 1
     subjects = {s.get("name"): (s.get("digest") or {}).get("sha256") for s in statement.get("subject") or []}
+    # Subjects are named by their build path (dist/x.tar.gz); a downloaded copy lives elsewhere. The
+    # digest is what matters: a file passes when its sha256 is a subject's, whatever its path.
+    by_base = {Path(name).name: digest for name, digest in subjects.items() if name}
     failures = []
     for artifact in args.artifacts:
         p = Path(artifact)
         p = p if p.is_absolute() else root / p
-        want = subjects.get(artifact) or subjects.get(Path(artifact).name)
-        if want is None:
-            failures.append(f"{artifact}: not a subject of this statement")
-        elif not p.is_file():
+        if not p.is_file():
             failures.append(f"{artifact}: missing")
-        elif sha256_file(p) != want:
+            continue
+        digest = sha256_file(p)
+        if digest in subjects.values():
+            continue
+        if artifact in subjects or p.name in by_base:
             failures.append(f"{artifact}: sha256 does not match the statement")
+        else:
+            failures.append(f"{artifact}: not a subject of this statement")
     for f in failures:
         print(f"eng provenance: {f}")
     if failures:

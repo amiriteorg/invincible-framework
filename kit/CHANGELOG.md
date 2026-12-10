@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.17.0 — 2026-12-10
+
+- **Signed provenance ran in a real release.** The `ci/release-attest.yml` workflow ran end to end on
+  a tagged release, `v0.1.0` of a demo repository: full gate, `release-check --attest`, cosign
+  keyless signing, signature verification and asset upload. The downloaded archive verified locally
+  with cosign, with the identity pinned to the workflow and the tag, and a modified copy was rejected.
+  The run first stopped on a missing `CHANGELOG.md`, so the release gate does refuse.
+- **`eng provenance verify` accepts downloaded artifacts.** Statement subjects are named by build path
+  (`dist/x.tar.gz`), and a downloaded copy used to be reported as "not a subject". Artifacts now match
+  by sha256, whatever their path.
+- **The release template works without editing.**
+  - It creates the GitHub release from the notes when the tag has none; the upload used to fail on a
+    fresh tag.
+  - It installs the pinned scanners that the full gate requires.
+
 ## 1.16.1 — 2026-12-10
 
 - **BOOTSTRAP covers Apple projects outside the repository root.** Pass `--project` or `--workspace`, or

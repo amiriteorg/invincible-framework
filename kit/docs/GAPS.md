@@ -39,7 +39,11 @@ not a proof of correctness or security.
 6. **Artifact security.** `release-check --attest` writes an in-toto v1 / SLSA provenance v1 statement,
    `eng provenance verify` checks artifacts against it, and `ci/release-attest.yml` signs it keyless
    with cosign and verifies the signature in CI. That workflow passes actionlint, zizmor and the kit's
-   own audits but has not run in a real release yet. No SBOM generation or container scanning.
+   own audits, and it ran end to end in a real release on 2026-12-10 (amiriteorg/invincible-provenance-demo
+   v0.1.0, private). The release went through the full gate, `release-check`, cosign keyless signing,
+   signature verification and asset upload. The downloaded archive then verified locally with cosign
+   (identity pinned to the workflow and tag) and with `eng provenance verify`, and a modified copy was
+   rejected by both. No SBOM generation or container scanning.
 7. **Performance baselines.** `eng perf-check` compares measured JSON metrics with an accepted
    baseline and `release-check` refuses a regression; no benchmark harness is bundled, so each
    repository must produce the metrics. The gate has not yet been exercised on a real release.
@@ -96,6 +100,6 @@ not a proof of correctness or security.
 
 1. **Live harness tests.** Fire each agent's hooks inside the real CLI on a scratch repository, in CI.
 2. **OpenCode edit check and stop gate.** OpenCode 2.x exposes no blocking hook for these yet.
-3. **Exercise signed provenance** in a real tagged release of a repository using `ci/release-attest.yml`.
+3. **SBOMs** for release artifacts (CycloneDX or SPDX), attached and signed alongside the provenance.
 4. **Tree-sitter or SCIP indexing** for exact references in `eng impact` and `eng map`.
 5. **More real-bug eval tasks**, including multi-file bugs from larger repositories.

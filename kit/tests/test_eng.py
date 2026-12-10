@@ -365,6 +365,16 @@ class ReleaseTests(EngTestCase):
         self.assertEqual(deps[0]["digest"]["gitCommit"], self.repo.git("rev-parse", "HEAD").stdout.strip())
         ok = eng(self.tmp, "provenance", "verify", "dist/provenance.intoto.json", "dist/app.txt")
         self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        # A downloaded copy lives elsewhere (found verifying a real release): the digest decides.
+        downloads = self.tmp.parent / f"{self.tmp.name}-downloads"
+        downloads.mkdir()
+        self.addCleanup(shutil.rmtree, downloads, ignore_errors=True)
+        shutil.copy(self.tmp / "dist" / "app.txt", downloads / "app.txt")
+        ok = eng(self.tmp, "provenance", "verify", "dist/provenance.intoto.json", str(downloads / "app.txt"))
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        (downloads / "other.txt").write_text("not released\n")
+        stranger = eng(self.tmp, "provenance", "verify", "dist/provenance.intoto.json", str(downloads / "other.txt"))
+        self.assertIn("not a subject", stranger.stdout)
         (self.tmp / "dist" / "app.txt").write_text("swapped\n")
         bad = eng(self.tmp, "provenance", "verify", "dist/provenance.intoto.json", "dist/app.txt")
         self.assertEqual(bad.returncode, 1)

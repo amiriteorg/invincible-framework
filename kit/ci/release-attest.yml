@@ -42,7 +42,16 @@ jobs:
         with:
           cosign-release: "v3.1.6"
 
-      # Add the repository's toolchain and scanners here, as in agent-verify.yml.
+      - name: Install scanners (pinned)
+        run: |
+          set -euo pipefail
+          python -m pip install --disable-pip-version-check semgrep==1.182.0
+          go install github.com/zricethezav/gitleaks/v8@v8.30.1 # module path is legacy; binary is gitleaks
+          go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.7.0
+          go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
+          echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
+
+      # Add the repository's language toolchain here, as in agent-verify.yml.
 
       - name: Full gate on the tagged commit
         run: ./.agents/bin/eng verify --profile full --ci
@@ -80,6 +89,9 @@ jobs:
         run: |
           set -euo pipefail
           version="${VERSION#v}"
+          # A tag push does not create a GitHub release; make one from the notes if it is missing.
+          gh release view "$VERSION" >/dev/null 2>&1 \
+            || gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file "docs/releases/${version}.md"
           gh release upload "$VERSION" --clobber \
             "dist/${GITHUB_REPOSITORY#*/}-${version}.tar.gz" \
             dist/provenance.intoto.json dist/provenance.sigstore.json
