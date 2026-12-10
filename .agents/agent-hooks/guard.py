@@ -22,7 +22,8 @@ import re
 import shlex
 import sys
 
-EVIDENCE = re.compile(r"(^|/)\.agents/evidence(/|$)")
+# .eng-evidence is where eng writes when .agents/ is read-only (Codex's workspace sandbox).
+EVIDENCE = re.compile(r"(^|/)(\.agents/evidence|\.eng-evidence)(/|$)")
 GATE_CONFIG = re.compile(r"(^|/)\.agents/engineering\.json$")
 SEPARATORS = re.compile(r"\|\||&&|;|\||\n")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
@@ -96,7 +97,7 @@ def check_bash(command):
             return "ask", "Force push rewrites shared history. Confirm the branch and that nobody else relies on it."
         if any(EVIDENCE.search(w) for w in words) and words[0] not in READ_ONLY_COMMANDS:
             return "deny", "Evidence in .agents/evidence is hash-chained and only `eng` writes it. Don't modify it (STANDARD.md: Non-negotiable rules)."
-    if re.search(r">>?\s*\S*\.agents/evidence/", command):
+    if re.search(r">>?\s*\S*(\.agents/evidence|\.eng-evidence)/", command):
         return "deny", "Evidence in .agents/evidence is hash-chained and only `eng` writes it. Don't modify it."
     return None, None
 

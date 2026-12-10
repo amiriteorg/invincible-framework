@@ -5,3 +5,4 @@ node_modules/
 .agents/evidence/
 .worktrees/
 __pycache__/
+.eng-evidence/

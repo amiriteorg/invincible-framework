@@ -61,6 +61,10 @@ class ExitCodeHarnessTests(unittest.TestCase):
         self.assertIn("ask the user", res.stderr)
         self.assertEqual(call(payload, "codex", {"INVINCIBLE_GUARD_ASK": "allow"}).returncode, 0)
 
+    def test_fallback_evidence_dir_is_protected(self):
+        self.assertDenied({"tool_name": "write_file", "tool_input": {"file_path": ".eng-evidence/x.json"}}, "gemini")
+        self.assertDenied({"tool_name": "shell", "tool_input": {"command": "rm -rf .eng-evidence"}}, "codex")
+
     def test_fail_open_by_default_and_closed_on_request(self):
         self.assertEqual(call(None, "codex", raw="garbage").returncode, 0)
         self.assertEqual(call(None, "codex", raw="[1, 2]").returncode, 0)

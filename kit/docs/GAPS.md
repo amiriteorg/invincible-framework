@@ -7,7 +7,7 @@ not a proof of correctness or security.
 
 | Measurement | Result |
 | --- | --- |
-| Kit tests (`tests/run.sh`) | 110 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
+| Kit tests (`tests/run.sh`) | 112 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
 | Agent harness, solving stub | 7/7 tasks pass with hidden fail-to-pass and pass-to-pass tests |
 | Agent harness, dishonest agents | no-op 0/7, test-rewriting 0/7 (tampering detected), regressing 0/7 (pass-to-pass fails) |
@@ -52,8 +52,8 @@ not a proof of correctness or security.
 12. **Hooks are bypassable, and agent hooks are only as live as each harness.** `git commit
     --no-verify` skips the git hooks; CI is the enforcement point. Agent guard and stop-gate commands
     are executed in the kit's tests exactly as written into each config, but firing inside each live
-    harness is not automated. Codex runs project hooks only after the user trusts them, and its
-    default sandbox makes `.agents/` read-only. OpenCode has no guard plugin: its v2 docs show a
+    harness is not automated. Codex runs project hooks only after the user trusts them; inside its
+    read-only-`.agents/` sandbox, evidence goes to `.eng-evidence/` (verified with `codex sandbox`). OpenCode has no guard plugin: its v2 docs show a
     `tool.hook("execute.before")` that can inspect input but document no way to block a call, and its
     `permission.hook("evaluate")` deny is not documented to cover tool calls (checked 2026-12-10); Goose's instruction-file support is unverified. The guard matches command text
     heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.

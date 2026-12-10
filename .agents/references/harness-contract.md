@@ -68,6 +68,7 @@ describe a skipped, blocked or failed check as passing.
 Claude Code, Codex and Gemini CLI configurations follow each tool's hook documentation, and Gemini's
 was checked against the docs bundled with Gemini CLI 0.46. The commands the kit writes are executed
 in the kit's tests exactly as written; firing them inside each live harness has not been automated.
-Codex runs project hooks only after the user trusts them (`/hooks`), and its default sandbox makes
-`.agents/` read-only, so `eng verify` there needs the evidence directory allowed or a run outside the
-sandbox.
+Codex runs project hooks only after the user trusts them (`/hooks`). Its default workspace sandbox
+makes `.agents/` and `.git` read-only; `eng` detects that, writes evidence to `.eng-evidence/`
+(gitignored, read by every evidence command) and runs git without optional locks, so `eng verify`
+and the stop gate work inside it (checked with `codex sandbox -P :workspace`, Codex CLI 0.169).

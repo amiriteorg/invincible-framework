@@ -31,6 +31,7 @@ DETECT_SCHEMA = "eng-detect/v1"
 IMPACT_SCHEMA = "eng-impact/v1"
 EVIDENCE_SCHEMA = "eng-evidence/v1"
 EVIDENCE_DIR = Path(".agents/evidence")
+EVIDENCE_FALLBACK = Path(".eng-evidence")
 WORKTREE_DIR = Path(".worktrees")
 
 SKIP_PARTS = {
@@ -109,7 +110,9 @@ def sh(cmd, cwd=None, timeout=None, env=None, shell=False, input_text=None):
 
 
 def git(root, *args, timeout=60, check=False):
-    res = sh(["git", "-C", str(root), *args], timeout=timeout)
+    # Optional locks off: read-only commands like `git status` must not write .git/index.lock (a
+    # sandboxed agent such as Codex cannot write .git).
+    res = sh(["git", "-C", str(root), *args], timeout=timeout, env={"GIT_OPTIONAL_LOCKS": "0"})
     if check and not res.ok:
         raise RuntimeError(f"git {' '.join(args)} failed: {res.err.strip()}")
     return res
@@ -1276,7 +1279,7 @@ def cmd_security(args):
     cfg, cfg_path = load_config(root)
     cfg = cfg or {}
     required, optional = security_plan(cfg)
-    outdir = Path(args.out or (EVIDENCE_DIR / f"security-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"))
+    outdir = Path(args.out or (evidence_dir(Path(args.root)) / f"security-{datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')}"))
     outdir = root / outdir
     outdir.mkdir(parents=True, exist_ok=True)
     results = []
@@ -1304,7 +1307,8 @@ def cmd_security(args):
 
 
 # The kit's own runtime output is never part of the state being verified.
-KIT_RUNTIME_PREFIXES = (EVIDENCE_DIR.as_posix() + "/", WORKTREE_DIR.as_posix() + "/", ".worktrees/")
+KIT_RUNTIME_PREFIXES = (EVIDENCE_DIR.as_posix() + "/", EVIDENCE_FALLBACK.as_posix() + "/",
+                        WORKTREE_DIR.as_posix() + "/", ".worktrees/")
 
 
 def git_snapshot(root):
@@ -1332,10 +1336,14 @@ STATE_KEYS = ("head", "diff_sha256", "untracked_sha256", "untracked_content_sha2
 
 
 def evidence_records(root):
-    """Index entries newest first, each paired with its record if the record's hash checks out."""
-    index = evidence_dir(root) / "index.jsonl"
-    if not index.exists():
-        return []
+    """Intact records from every evidence location, newest first."""
+    out = []
+    for directory in evidence_dirs(root):
+        out += _records_in(root, directory / "index.jsonl")
+    return sorted(out, key=lambda r: str(r.get("finished_at") or ""), reverse=True)
+
+
+def _records_in(root, index):
     out = []
     for line in reversed(index.read_text(encoding="utf-8").splitlines()):
         try:
@@ -1361,10 +1369,39 @@ def evidence_for_state(root, snapshot):
     return None
 
 
+_EVIDENCE_DIRS = {}
+
+
+def _writable(path):
+    """Really try to write: sandboxes (Codex seatbelt) deny writes that os.access reports as allowed."""
+    try:
+        path.mkdir(parents=True, exist_ok=True)
+        with tempfile.NamedTemporaryFile(dir=path, prefix=".probe-"):
+            pass
+        return True
+    except OSError:
+        return False
+
+
 def evidence_dir(root):
-    path = Path(root) / EVIDENCE_DIR
-    path.mkdir(parents=True, exist_ok=True)
-    return path
+    """Where this process writes evidence: .agents/evidence, or .eng-evidence when that is not writable
+    (Codex's workspace sandbox makes .agents/ read-only). Readers look in both (evidence_dirs)."""
+    key = str(Path(root).resolve())
+    if key not in _EVIDENCE_DIRS:
+        default = Path(root) / EVIDENCE_DIR
+        if _writable(default):
+            _EVIDENCE_DIRS[key] = default
+        else:
+            fallback = Path(root) / EVIDENCE_FALLBACK
+            fallback.mkdir(parents=True, exist_ok=True)
+            print(f"eng: {EVIDENCE_DIR} is not writable here; writing evidence to {EVIDENCE_FALLBACK}", file=sys.stderr)
+            _EVIDENCE_DIRS[key] = fallback
+    return _EVIDENCE_DIRS[key]
+
+
+def evidence_dirs(root):
+    """Every evidence location that exists, default first."""
+    return [d for d in (Path(root) / EVIDENCE_DIR, Path(root) / EVIDENCE_FALLBACK) if (d / "index.jsonl").exists()]
 
 
 def last_evidence_sha(root):
@@ -1412,42 +1449,44 @@ def write_evidence(root, record, logdir):
 def cmd_evidence(args):
     root = Path(args.root)
     if args.action == "verify":
-        index = evidence_dir(root) / "index.jsonl"
-        if not index.exists():
+        indexes = [d / "index.jsonl" for d in evidence_dirs(root)]
+        if not indexes:
             print("eng evidence: no evidence index")
             return 1
-        try:
-            entries = [json.loads(l) for l in index.read_text(encoding="utf-8").splitlines() if l.strip()]
-        except json.JSONDecodeError as exc:
-            print(f"eng evidence: FAILED — corrupt index: {exc}")
-            return 1
-        prev = None
-        failures = []
-        for entry in entries:
-            path = root / entry["file"]
-            if not path.exists():
-                failures.append(f"{entry['id']}: missing file")
-                continue
+        failures, total = [], 0
+        for index in indexes:
             try:
-                data = json.loads(path.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                failures.append(f"{entry['id']}: invalid JSON")
+                entries = [json.loads(l) for l in index.read_text(encoding="utf-8").splitlines() if l.strip()]
+            except json.JSONDecodeError as exc:
+                failures.append(f"{rel(root, index)}: corrupt index: {exc}")
                 continue
-            claimed = data.pop("sha256", None)
-            actual = hash_obj(data)
-            if claimed != actual:
-                failures.append(f"{entry['id']}: content hash mismatch")
-            if entry.get("sha256") != claimed:
-                failures.append(f"{entry['id']}: index hash mismatch")
-            if entry.get("prev_sha256") != prev:
-                failures.append(f"{entry['id']}: broken chain link")
-            prev = claimed
+            total += len(entries)
+            prev = None
+            for entry in entries:
+                path = root / entry["file"]
+                if not path.exists():
+                    failures.append(f"{entry['id']}: missing file")
+                    continue
+                try:
+                    data = json.loads(path.read_text(encoding="utf-8"))
+                except json.JSONDecodeError:
+                    failures.append(f"{entry['id']}: invalid JSON")
+                    continue
+                claimed = data.pop("sha256", None)
+                if claimed != hash_obj(data):
+                    failures.append(f"{entry['id']}: content hash mismatch")
+                if entry.get("sha256") != claimed:
+                    failures.append(f"{entry['id']}: index hash mismatch")
+                if entry.get("prev_sha256") != prev:
+                    failures.append(f"{entry['id']}: broken chain link")
+                prev = claimed
         if failures:
             print("eng evidence: FAILED")
             for f in failures:
                 print(f"  {f}")
             return 1
-        print(f"eng evidence: ok ({len(entries)} record(s))")
+        where = ", ".join(rel(root, i.parent) for i in indexes)
+        print(f"eng evidence: ok ({total} record(s) in {where})")
         return 0
     if args.action == "fresh":
         snap = git_snapshot(root)
@@ -2668,7 +2707,7 @@ def write_agents(root, force=False):
 
 def write_gitignore(root):
     path = Path(root) / ".gitignore"
-    needed = [".agents/evidence/", ".worktrees/"]
+    needed = [EVIDENCE_DIR.as_posix() + "/", EVIDENCE_FALLBACK.as_posix() + "/", ".worktrees/"]
     text = path.read_text(encoding="utf-8") if path.exists() else ""
     lines = text.splitlines()
     added = [n for n in needed if n not in lines]
@@ -2954,7 +2993,7 @@ def cmd_doctor(args):
         path = shutil.which(name)
         tools[name] = {"present": bool(path), "path": path, "version": tool_version(name) if path else None}
     cfg, cfg_path = load_config(root)
-    ev = Path(root) / EVIDENCE_DIR / "index.jsonl"
+    ev = next((d / "index.jsonl" for d in evidence_dirs(root)), Path(root) / EVIDENCE_DIR / "index.jsonl")
     hooks = git(root, "config", "--get", "core.hooksPath")
     data = {
         "schema": "eng-doctor/v1",

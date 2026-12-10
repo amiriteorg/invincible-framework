@@ -708,6 +708,23 @@ class FreshEvidenceTests(EngTestCase):
         self.assertEqual(res.returncode, 2)
         self.assertIn("eng verify", res.stderr)
 
+    def test_read_only_evidence_dir_falls_back_and_stays_fresh(self):
+        """Codex's workspace sandbox makes .agents/ read-only; evidence goes to .eng-evidence/."""
+        self.init_basic()
+        default = self.tmp / ".agents" / "evidence"
+        default.mkdir(parents=True, exist_ok=True)
+        default.chmod(0o555)
+        self.addCleanup(default.chmod, 0o755)
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 0\n")
+        res = eng(self.tmp, "verify", "--profile", "fast")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue(list((self.tmp / ".eng-evidence").glob("*.json")))
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 0)
+        default.chmod(0o755)
+        # Outside the sandbox the default is writable again; the fallback record still counts.
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 0)
+        self.assertEqual(eng(self.tmp, "evidence", "verify").returncode, 0)
+
     def test_tampered_record_does_not_count(self):
         self.init_basic()
         self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 0\n")

@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.5.1 — 2026-12-10
+
+- **Fix: `eng verify` failed inside Codex's sandbox.** Codex's workspace sandbox denies writes to
+  `.agents/` and `.git`. `eng` now tests that the evidence directory is really writable and falls
+  back to `.eng-evidence/` (gitignored, protected by the guard); `evidence fresh`, `evidence verify`
+  and `doctor` read both locations. Git runs with `GIT_OPTIONAL_LOCKS=0` so status calls never take
+  `.git/index.lock`. Verified with `codex sandbox -P :workspace -- ./.agents/bin/eng verify`.
+
 ## 1.5.0 — 2026-12-10
 
 - **Provenance.** `release-check --attest <path>` writes an in-toto v1 statement with a SLSA
