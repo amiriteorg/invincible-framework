@@ -78,11 +78,20 @@ fi
 TMP=$(mktemp -d "${TMPDIR:-/tmp}/invincible.XXXXXX")
 trap 'rm -rf "$TMP"' EXIT INT TERM
 
-fetch "$BASE/invincible-kit.tar.gz" "$TMP/kit.tar.gz" || fail "download failed: $BASE/invincible-kit.tar.gz"
-fetch "$BASE/invincible-kit.tar.gz.sha256" "$TMP/kit.sha256" || fail "download failed: checksum"
-expected=$(cut -d' ' -f1 < "$TMP/kit.sha256")
-actual=$(sha256 "$TMP/kit.tar.gz")
-[ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "checksum mismatch (expected $expected, got $actual); nothing was installed"
+# The archive and its checksum are two requests. For a minute after a release they can come from
+# different versions, so a mismatch is fetched again a few times. A mismatched archive is never used.
+attempt=1
+while :; do
+  fetch "$BASE/invincible-kit.tar.gz" "$TMP/kit.tar.gz" || fail "download failed: $BASE/invincible-kit.tar.gz"
+  fetch "$BASE/invincible-kit.tar.gz.sha256" "$TMP/kit.sha256" || fail "download failed: checksum"
+  expected=$(cut -d' ' -f1 < "$TMP/kit.sha256")
+  actual=$(sha256 "$TMP/kit.tar.gz")
+  [ -n "$expected" ] && [ "$expected" = "$actual" ] && break
+  [ "$attempt" -lt "${INVINCIBLE_FETCH_ATTEMPTS:-5}" ] || fail "checksum mismatch (expected $expected, got $actual); nothing was installed"
+  echo "invincible: archive and checksum differ (a release may be rolling out); retrying" >&2
+  attempt=$((attempt + 1))
+  sleep "${INVINCIBLE_RETRY_DELAY:-3}"
+done
 
 tar -xzf "$TMP/kit.tar.gz" -C "$TMP"
 [ -f "$TMP/invincible-kit/install.sh" ] || fail "archive has no invincible-kit/install.sh"

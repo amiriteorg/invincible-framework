@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.13.1 — 2026-12-10
+
+- **Installs during a release no longer fail.** The archive and its checksum are two requests. For about
+  a minute after a deploy they could come from different versions, and the installer stopped with
+  "checksum mismatch" (seen live after the 1.13.0 deploy). It now fetches the pair again, up to five
+  times, three seconds apart. A mismatched archive is still never installed. `scripts/test-install.sh`
+  covers both cases: a mismatch that clears is installed, and a tampered archive is refused after four
+  retries.
+
 ## 1.13.0 — 2026-12-10
 
 - **Eval task across two files, from a real bug.** `real-substitution` reduces the Invincible 1.5.4

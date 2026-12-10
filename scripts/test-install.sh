@@ -64,10 +64,19 @@ echo "ok"
 echo "== refuses a tampered archive and writes nothing"
 newrepo tampered
 printf 'tampered' >> "$WORK/serve/invincible-kit.tar.gz"
-if install --target "$WORK/tampered" > "$WORK/tampered.log" 2>&1; then fail "tampered archive was installed"; fi
+if INVINCIBLE_RETRY_DELAY=0 install --target "$WORK/tampered" > "$WORK/tampered.log" 2>&1; then fail "tampered archive was installed"; fi
 grep -q "checksum mismatch" "$WORK/tampered.log" || { cat "$WORK/tampered.log"; fail "no checksum error"; }
+[ "$(grep -c retrying "$WORK/tampered.log")" = 4 ] || { cat "$WORK/tampered.log"; fail "expected 4 retries before giving up"; }
 [ ! -e "$WORK/tampered/.agents" ] || fail "tampered install wrote .agents/"
-cp "$SITE/invincible-kit.tar.gz" "$WORK/serve/invincible-kit.tar.gz"
+echo "ok"
+
+echo "== retries a mismatch that clears (a release rolling out)"
+newrepo rolling
+( sleep 1; cp "$SITE/invincible-kit.tar.gz" "$WORK/serve/invincible-kit.tar.gz" ) &
+INVINCIBLE_RETRY_DELAY=2 install --target "$WORK/rolling" > "$WORK/rolling.log" 2>&1 || { cat "$WORK/rolling.log"; fail "install did not recover after the archive matched"; }
+wait
+grep -q retrying "$WORK/rolling.log" || { cat "$WORK/rolling.log"; fail "first attempt should have seen the mismatch"; }
+[ -f "$WORK/rolling/.agents/VERSION" ] || fail "rolling install wrote nothing"
 echo "ok"
 
 echo "== passes flags through"
