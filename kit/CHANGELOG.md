@@ -1,5 +1,20 @@
 # Changelog
 
+## 1.14.0 — 2026-12-10
+
+- **`eng mutate` beyond Python.** JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++, Dart and Scala files
+  are mutated by a stdlib lexer:
+  - It skips strings, comments, template literals, Rust lifetimes, char literals and raw strings, and
+    triple-quoted strings.
+  - It swaps comparisons, `&&`/`||`, `true`/`false` and spaced `+`/`-`, and adds one to integer
+    literals.
+  - `<`, `>`, `+` and `-` are mutated only when spaced on both sides, so generics like `Vec<u8>` and
+    unary minus are left alone.
+  - A mutant that doesn't compile counts as killed, so the score can run slightly high, but it never
+    reports a false survivor.
+  - Tested end to end on a JavaScript file with Node: strong tests kill all 3 mutants, and a weak test
+    leaves exactly the 3 expected survivors.
+
 ## 1.13.2 — 2026-12-10
 
 - **The site builds on Linux.** The first run of the kit's gate on GitHub (ubuntu-latest) found that

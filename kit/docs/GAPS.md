@@ -43,7 +43,9 @@ not a proof of correctness or security.
 7. **Performance baselines.** `eng perf-check` compares measured JSON metrics with an accepted
    baseline and `release-check` refuses a regression; no benchmark harness is bundled, so each
    repository must produce the metrics. The gate has not yet been exercised on a real release.
-8. **Property/fuzz/mutation testing.** `eng mutate` covers Python only; no fuzzing harness or corpus is
+8. **Property/fuzz/mutation testing.** `eng mutate` parses Python with `ast`. For the C family (JS/TS, Go, Rust,
+   Swift, Kotlin, Java, C#, C/C++) it uses a lexer that mutates operators and literals: it is coarser,
+   and mutants that don't compile count as killed. No fuzzing harness or corpus is
    included, and property-based testing is guidance in the skills. These are repository- and
    language-specific and should be added to full profiles where they pay off.
 9. **Platform coverage.** macOS and Linux only. The evidence index uses `fcntl`; Windows is not

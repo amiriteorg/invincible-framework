@@ -624,6 +624,38 @@ class MutateTests(EngTestCase):
         self.assertEqual(data["killed"], 3)  # >= -> >, 18 -> 19, + -> -
         self.assertEqual((self.tmp / "calc.py").read_text(), self.CODE)
 
+    def test_c_family_skips_strings_comments_generics_and_unary(self):
+        ts = ('// a < b in a comment\nconst s = "x < y && z", t = `a ${b} c`;\n'
+              'function f(a: Array<number>, b: number): boolean {\n'
+              '  if (a.length > 0 && b <= 10) return true;\n  return a[0] === b - 1 || -b > 2;\n}\n')
+        found = [(line, desc) for _, _, _, line, desc in eng_lib.c_mutation_sites(ts, ".ts")]
+        self.assertEqual(found, [(4, "> -> >="), (4, "0 -> 1"), (4, "&& -> ||"), (4, "<= -> <"), (4, "10 -> 11"),
+                                 (4, "true -> false"), (5, "0 -> 1"), (5, "=== -> !=="), (5, "- -> +"),
+                                 (5, "1 -> 2"), (5, "|| -> &&"), (5, "> -> >="), (5, "2 -> 3")])
+        rs = "fn f<'a>(x: &'a str) -> bool { let c = 'x'; let r = r#\"a < b\"#; x.len() > 3 && c != 'y' }\n"
+        self.assertEqual([d for *_, d in eng_lib.c_mutation_sites(rs, ".rs")],
+                         ["> -> >=", "3 -> 4", "&& -> ||", "!= -> =="])
+        swift = 'let s = """\n a < b\n"""\nlet ok = n >= 1\n'
+        self.assertEqual([d for *_, d in eng_lib.c_mutation_sites(swift, ".swift")], [">= -> >", "1 -> 2"])
+
+    def test_javascript_file_end_to_end(self):
+        if not shutil.which("node"):
+            self.skipTest("node not installed")
+        self.repo.write("calc.mjs", "export const isAdult = (age) => age >= 18;\n"
+                                    "export function total(a, b) { return a + b; }\n")
+        self.repo.write("test.mjs", "import assert from 'node:assert';\nimport { isAdult, total } from './calc.mjs';\n"
+                                    "assert.ok(isAdult(18)); assert.ok(!isAdult(17)); assert.equal(total(2, 3), 5);\n")
+        self.repo.init()
+        res = eng(self.tmp, "mutate", "calc.mjs", "--test", "node test.mjs", "--json")
+        data = json.loads(res.stdout)
+        self.assertEqual((res.returncode, data["killed"], data["survived"]), (0, 3, 0), data)
+        self.repo.write("test.mjs", "import assert from 'node:assert';\nimport { isAdult } from './calc.mjs';\n"
+                                    "assert.ok(isAdult(30));\n")
+        res = eng(self.tmp, "mutate", "calc.mjs", "--test", "node test.mjs", "--json")
+        data = json.loads(res.stdout)
+        self.assertEqual(res.returncode, 1)
+        self.assertEqual({m["mutation"] for m in data["survivors"]}, {">= -> >", "18 -> 19", "+ -> -"})
+
     def test_every_mutation_kind_produces_valid_changed_code(self):
         import ast
         src = "def f(a, b, c):\n    if not a and b == 2:\n        return a * 3\n    return c is None or True\n"

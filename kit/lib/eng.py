@@ -2154,8 +2154,9 @@ def cmd_worktree(args):
 # ----------------------------------------------------------------------------- mutate
 
 # Mutation testing (after mutmut and Stryker): change the code in small, plausible ways and check
-# that the tests fail. A surviving mutant is behavior no test pins down. Python, stdlib `ast` only;
-# every mutant runs in a scratch copy, so the working tree is never touched.
+# that the tests fail. A surviving mutant is behavior no test pins down. Python uses stdlib `ast`; the
+# C family uses the lexer below. Every mutant runs in a scratch copy, so the working tree is never
+# touched.
 _CMP_SWAP = {"Lt": "LtE", "LtE": "Lt", "Gt": "GtE", "GtE": "Gt", "Eq": "NotEq", "NotEq": "Eq",
              "Is": "IsNot", "IsNot": "Is", "In": "NotIn", "NotIn": "In"}
 _BIN_SWAP = {"Add": "Sub", "Sub": "Add", "Mult": "Div", "Div": "Mult", "FloorDiv": "Mult", "Mod": "Mult"}
@@ -2209,6 +2210,90 @@ def mutated_source(text, index):
     return ast.unparse(ast.fix_missing_locations(tree)) + "\n", (getattr(node, "lineno", 0), desc)
 
 
+# C-family languages (JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++) have no parser in the stdlib,
+# so mutations are found by a small lexer: strings, comments and template literals are masked out,
+# then operators are matched in the code that remains. `<`, `>`, `+` and `-` count only when spaced on
+# both sides, which keeps generics (`Vec<u8>`), arrows and unary minus out. Mutants that fail to
+# compile count as killed: they inflate the score slightly but never report a false survivor.
+C_FAMILY = {".js", ".jsx", ".mjs", ".cjs", ".ts", ".tsx", ".mts", ".cts", ".go", ".rs", ".swift", ".kt",
+            ".kts", ".java", ".cs", ".c", ".h", ".cc", ".cpp", ".hpp", ".m", ".dart", ".scala"}
+_C_SWAP = {"===": "!==", "!==": "===", "==": "!=", "!=": "==", "<=": "<", ">=": ">", "<": "<=",
+           ">": ">=", "&&": "||", "||": "&&", "+": "-", "-": "+", "true": "false", "false": "true"}
+_C_TOKEN = re.compile(r"(?<![<>=!])(?:===|!==|==|!=|<=|>=)(?!=)|&&|\|\||(?<=\s)[<>+-](?=\s)"
+                      r"|\btrue\b|\bfalse\b|\b\d+\b")
+
+
+def code_mask(text, suffix):
+    """A bool per character: True where it is code, False inside strings and comments."""
+    mask = [True] * len(text)
+    i, n = 0, len(text)
+    rust = suffix == ".rs"
+
+    def blank(a, b):
+        for k in range(a, min(b, n)):
+            mask[k] = False
+
+    while i < n:
+        c = text[i]
+        two = text[i:i + 2]
+        if two == "//":
+            j = text.find("\n", i)
+            j = n if j < 0 else j
+            blank(i, j)
+            i = j
+        elif two == "/*":
+            j = text.find("*/", i + 2)
+            j = n if j < 0 else j + 2
+            blank(i, j)
+            i = j
+        elif text.startswith('"""', i):
+            j = text.find('"""', i + 3)
+            j = n if j < 0 else j + 3
+            blank(i, j)
+            i = j
+        elif rust and re.match(r'r#*"', text[i:i + 8]) and (i == 0 or not (text[i - 1].isalnum() or text[i - 1] == "_")):
+            hashes = re.match(r'r(#*)"', text[i:]).group(1)
+            end = '"' + hashes
+            j = text.find(end, i + 2 + len(hashes))
+            j = n if j < 0 else j + len(end)
+            blank(i, j)
+            i = j
+        elif c in "\"`" or (c == "'" and not rust):
+            j = i + 1
+            while j < n and text[j] != c:
+                if text[j] == "\\":
+                    j += 1
+                elif text[j] == "\n" and c != "`":
+                    break
+                j += 1
+            blank(i, j + 1)
+            i = j + 1
+        elif c == "'" and rust:
+            m = re.match(r"'(?:\\.[^']{0,8}|[^'\\])'", text[i:])
+            if m:  # a char literal; otherwise it is a lifetime and stays code
+                blank(i, i + m.end())
+                i += m.end()
+            else:
+                i += 1
+        else:
+            i += 1
+    return mask
+
+
+def c_mutation_sites(text, suffix):
+    """[(start, end, replacement, line, description)] in source order."""
+    mask = code_mask(text, suffix)
+    sites = []
+    for m in _C_TOKEN.finditer(text):
+        a, b = m.span()
+        if not all(mask[a:b]):
+            continue
+        tok = m.group()
+        new = str(int(tok) + 1) if tok.isdigit() else _C_SWAP[tok]
+        sites.append((a, b, new, text.count("\n", 0, a) + 1, f"{tok} -> {new}"))
+    return sites
+
+
 def cmd_mutate(args):
     import ast
     root = Path(args.root).resolve()
@@ -2218,15 +2303,26 @@ def cmd_mutate(args):
     except ValueError:
         print("eng mutate: the file must be inside the repository", file=sys.stderr)
         return 2
-    if target.suffix != ".py" or not target.is_file():
-        print("eng mutate: only existing Python files are supported", file=sys.stderr)
+    if not target.is_file() or (target.suffix != ".py" and target.suffix not in C_FAMILY):
+        print("eng mutate: give an existing Python, JS/TS, Go, Rust, Swift, Kotlin, Java, C# or C/C++ file",
+              file=sys.stderr)
         return 2
     source = target.read_text(encoding="utf-8")
-    try:
-        sites = mutation_sites(ast.parse(source))
-    except SyntaxError as exc:
-        print(f"eng mutate: {relpath} does not parse: {exc}", file=sys.stderr)
-        return 2
+    if target.suffix == ".py":
+        try:
+            sites = mutation_sites(ast.parse(source))
+        except SyntaxError as exc:
+            print(f"eng mutate: {relpath} does not parse: {exc}", file=sys.stderr)
+            return 2
+
+        def mutant(i):
+            return mutated_source(source, i)
+    else:
+        sites = c_mutation_sites(source, target.suffix)
+
+        def mutant(i):
+            a, b, new, line, desc = sites[i]
+            return source[:a] + new + source[b:], (line, desc)
     scratch = Path(tempfile.mkdtemp(prefix="eng-mutate-"))
     try:
         for f in tracked_files(root, include_untracked=True):
@@ -2242,7 +2338,7 @@ def cmd_mutate(args):
             return 2
         killed, survivors = 0, []
         for i in range(min(len(sites), args.limit)):
-            text, (line, desc) = mutated_source(source, i)
+            text, (line, desc) = mutant(i)
             (scratch / relpath).write_text(text, encoding="utf-8")
             res = sh(args.test, cwd=scratch, timeout=args.timeout, shell=True)
             if res.ok:
@@ -3409,7 +3505,7 @@ def main(argv=None):
     p = sub.add_parser("audit-actions", help="require GitHub Actions pinned to commit SHAs")
     p.set_defaults(func=cmd_audit_actions)
 
-    p = sub.add_parser("mutate", help="mutation testing for a Python file: do the tests notice wrong code?")
+    p = sub.add_parser("mutate", help="mutation testing (Python, JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++): do the tests notice wrong code?")
     p.add_argument("file")
     p.add_argument("--test", required=True, help="command that runs the tests (exit 0 = pass)")
     p.add_argument("--limit", type=int, default=60, help="most mutants to try (default 60)")
