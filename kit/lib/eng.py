@@ -1553,9 +1553,14 @@ def run_command(root, spec, logdir, index):
     res = sh(str(spec["run"]), cwd=root, timeout=timeout, shell=True,
              env={"ENG_PROFILE": os.environ.get("ENG_PROFILE", ""), "CI": os.environ.get("CI", "")})
     output = redact_secrets(res.out + ("\n" + res.err if res.err else ""))
-    logfile.write_text(output, encoding="utf-8")
+    log_error = None
+    try:
+        logfile.write_text(output, encoding="utf-8")
+    except OSError as exc:  # a full disk or read-only directory must not hide the command's result
+        log_error = f"{type(exc).__name__}: {exc}"
     status = "pass" if res.ok else ("timeout" if res.timed_out else "fail")
-    return {
+    extra = {"log_error": log_error} if log_error else {}
+    return {**extra,
         "name": spec.get("name", name),
         "run": spec["run"],
         "required": bool(spec.get("required", True)),
@@ -1663,7 +1668,16 @@ def cmd_verify(args):
             "unverified": list(dict.fromkeys(unverified)),
         },
     }
-    path, digest = write_evidence(root, record, logdir)
+    try:
+        path, digest = write_evidence(root, record, logdir)
+    except OSError as exc:
+        # The checks ran, but nothing can vouch for them: report the results, call the run blocked.
+        print(f"eng verify: checks finished with {status.upper()}, but the evidence record could not be "
+              f"written ({type(exc).__name__}: {exc}). Treat this run as unverified; free space or fix "
+              f"permissions and run it again.", file=sys.stderr)
+        for item in commands:
+            print(f"  {item['status']:<8} {item['name']}", file=sys.stderr)
+        return 2
     print(f"eng verify: {status.upper()} (exit {code})")
     if unverified:
         print("unverified:")

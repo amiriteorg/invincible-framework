@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.3 — 2026-12-10
+
+- **Fix: `eng verify` crashed when the disk filled up.** A command log that cannot be written no
+  longer raises a traceback: the output is kept in memory and the record notes `log_error`. If the
+  evidence record itself cannot be written, verify prints the check results, says the run is
+  unverified, and exits 2 (blocked). Found during a rollout that filled the disk.
+
 ## 1.5.2 — 2026-12-10
 
 - **Fix: the guard split quoted text into commands.** A multi-line `git commit -m "..."` that mentioned

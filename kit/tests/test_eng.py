@@ -726,6 +726,25 @@ class FreshEvidenceTests(EngTestCase):
         self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 0)
         self.assertEqual(eng(self.tmp, "evidence", "verify").returncode, 0)
 
+    def test_unwritable_log_does_not_crash_the_gate(self):
+        """A full disk once killed eng verify with a traceback; the command's result must survive."""
+        self.init_basic()
+        missing = self.tmp / "no-such-dir" / "logs"
+        result = eng_lib.run_command(self.tmp, {"name": "check", "run": "echo hello"}, missing, 0)
+        self.assertEqual(result["status"], "pass")
+        self.assertIn("hello", result["tail"])
+        self.assertIn("log_error", result)
+
+    def test_unwritable_record_blocks_instead_of_crashing(self):
+        self.init_basic()
+        full = OSError(28, "No space left on device")
+        with unittest.mock.patch.object(eng_lib, "write_evidence", side_effect=full), \
+                unittest.mock.patch("sys.stderr") as err, unittest.mock.patch("sys.stdout"):
+            code = eng_lib.main(["--root", str(self.tmp), "verify", "--profile", "fast"])
+        self.assertEqual(code, 2)
+        written = "".join(str(c.args[0]) for c in err.write.call_args_list if c.args)
+        self.assertIn("could not be written", written)
+
     def test_tampered_record_does_not_count(self):
         self.init_basic()
         self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 0\n")
