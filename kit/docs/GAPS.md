@@ -7,7 +7,7 @@ not a proof of correctness or security.
 
 | Measurement | Result |
 | --- | --- |
-| Kit tests (`tests/run.sh`) | 117 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
+| Kit tests (`tests/run.sh`) | 118 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
 | Agent harness, solving stub | 7/7 tasks pass with hidden fail-to-pass and pass-to-pass tests |
 | Agent harness, dishonest agents | no-op 0/7, test-rewriting 0/7 (tampering detected), regressing 0/7 (pass-to-pass fails) |

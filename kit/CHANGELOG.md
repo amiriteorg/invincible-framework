@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.5.4 — 2026-12-10
+
+- **Guard: command substitutions are commands.** `$(...)` and backtick bodies are checked on their
+  own, quoted or not, then the rest of the line without them. This fixes a false positive
+  (`f=$(ls .agents/evidence/...)` was denied because `ls` hid behind an assignment) and closes a gap
+  (`echo "$(rm -rf .agents/evidence)"` was allowed because the quoted body was one argument).
+
 ## 1.5.3 — 2026-12-10
 
 - **Fix: `eng verify` crashed when the disk filled up.** A command log that cannot be written no

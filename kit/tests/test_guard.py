@@ -94,6 +94,16 @@ class HeredocTests(unittest.TestCase):
         self.assertEqual(self.decision('git commit -m "x" && git add -A'), "deny")
         self.assertEqual(self.decision('git commit -m "a;b"\ngit add .'), "deny")
 
+    def test_command_substitution_is_checked_as_its_own_command(self):
+        ev = "/".join([".agents", "evidence"])
+        # Read-only commands inside $(...) or backticks are fine, even in an assignment.
+        self.assertIsNone(self.decision(f"f=$(ls -t {ev}/*/0*-test.log | head -1); echo $f"))
+        self.assertIsNone(self.decision(f"n=`cat {ev}/index.jsonl | wc -l`"))
+        # Destructive ones are caught wherever they hide, quoted or not.
+        self.assertEqual(self.decision(f"x=$(rm -rf {ev})"), "deny")
+        self.assertEqual(self.decision(f'echo "$(rm -rf {ev})"'), "deny")
+        self.assertEqual(self.decision("echo `git add -A`"), "deny")
+
     def test_commands_after_heredoc_are_still_checked(self):
         self.assertEqual(self.decision("cat <<EOF > notes.txt\nhello\nEOF\ngit add -A"), "deny")
 

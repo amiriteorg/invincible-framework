@@ -108,8 +108,22 @@ def git_args(words):
     return rest[0], rest[1:]
 
 
+SUBSTITUTION = re.compile(r"\$\(([^()]*)\)|`([^`]*)`")
+
+
 def check_bash(command):
     command = strip_heredocs(command)
+    # $(...) and `...` run their own commands, quoted or not: check each body on its own, then check
+    # the rest with the substitutions replaced by a placeholder.
+    while True:
+        bodies = [a or b for a, b in SUBSTITUTION.findall(command)]
+        if not bodies:
+            break
+        for body in bodies:
+            decision, reason = check_bash(body)
+            if decision:
+                return decision, reason
+        command = SUBSTITUTION.sub("SUBST", command)
     for words in segments(command):
         sub, args = git_args(words)
         if sub == "add" and any(a in ("-A", "--all", ".", ":/", "-u", "--update") for a in args):
