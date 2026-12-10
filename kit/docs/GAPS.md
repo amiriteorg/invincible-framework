@@ -65,7 +65,9 @@ not a proof of correctness or security.
     `--no-verify`, and an explicit `git add` still allowed, 2026-12-10). They are coarser than
     `guard.py` (see `references/harness-contract.md`). Goose's instruction-file support is unverified. The guard matches command text
     heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.
-13. **The kit's own CI has not run on GitHub.** The gate in this document ran locally (macOS).
+13. **The kit's own CI is not on `main` yet.** The full gate passed on GitHub's ubuntu-latest on
+    2026-12-10 (amiriteorg/invincible-framework#1). The workflow waits on the owner's review before it
+    runs on every push.
 14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
     and `eng audit-actions` enforces pinning where it runs; an organization-level pinning policy is an
     owner decision outside the kit.

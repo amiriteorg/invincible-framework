@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.2 — 2026-12-10
+
+- **The site builds on Linux.** The first run of the kit's gate on GitHub (ubuntu-latest) found that
+  `scripts/build.mjs` used BSD-only `tar` flags. The archive is now written in Node: a small ustar
+  writer plus zlib, giving the same bytes on macOS and Linux. The fixed file time is UTC, so the
+  checksum no longer depends on the build machine's time zone. On Linux the kit's 131 tests, the
+  control eval (9/9), the agent evals and the scanners all passed.
+
 ## 1.13.1 — 2026-12-10
 
 - **Installs during a release no longer fail.** The archive and its checksum are two requests. For about
