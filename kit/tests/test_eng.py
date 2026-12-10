@@ -796,6 +796,78 @@ class CheckFileTests(EngTestCase):
         self.assertEqual((res.returncode, res.stderr), (0, ""))
 
 
+@unittest.skipUnless(shutil.which("ssh-keygen"), "ssh-keygen not installed")
+class SignedEvidenceTests(EngTestCase):
+    """`eng evidence sign` and `verify --allowed-signers`: records tied to an SSH key."""
+
+    def keypair(self, name, principal):
+        keys = self.tmp.parent / f"{self.tmp.name}-keys"
+        keys.mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, keys, ignore_errors=True)
+        key = keys / name
+        subprocess.run(["ssh-keygen", "-q", "-t", "ed25519", "-N", "", "-C", principal, "-f", str(key)], check=True)
+        return key, f'{principal} namespaces="eng-evidence" {(keys / (name + ".pub")).read_text().strip()}\n'
+
+    def setUp(self):
+        super().setUp()
+        self.init_basic()
+        self.key, line = self.keypair("good", "agent@example.test")
+        self.allowed = self.tmp.parent / f"{self.tmp.name}-allowed"
+        self.allowed.write_text(line)
+        self.addCleanup(lambda: self.allowed.unlink(missing_ok=True))
+
+    def verify(self, *extra):
+        return eng(self.tmp, "evidence", "verify", "--allowed-signers", str(self.allowed), *extra)
+
+    def records(self):
+        return sorted((self.tmp / ".agents" / "evidence").glob("*.json"))
+
+    def test_sign_then_verify(self):
+        eng(self.tmp, "verify", "--profile", "fast")
+        res = eng(self.tmp, "evidence", "sign", "--key", str(self.key))
+        self.assertEqual(res.returncode, 0, res.stderr)
+        res = self.verify("--require-signed")
+        self.assertEqual(res.returncode, 0, res.stdout)
+        self.assertIn("1 signed, 0 unsigned", res.stdout)
+
+    def test_unsigned_fails_only_when_required(self):
+        eng(self.tmp, "verify", "--profile", "fast")
+        self.assertEqual(self.verify().returncode, 0)
+        res = self.verify("--require-signed")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("unsigned", res.stdout)
+
+    def test_unknown_key_and_swapped_signature_fail(self):
+        eng(self.tmp, "verify", "--profile", "fast")
+        eng(self.tmp, "verify", "--profile", "full")
+        first, second = self.records()
+        other, _ = self.keypair("other", "intruder@example.test")
+        eng(self.tmp, "evidence", "sign", first.stem, "--key", str(other))
+        res = self.verify()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("not in the allowed signers", res.stdout)
+        eng(self.tmp, "evidence", "sign", second.stem, "--key", str(self.key))
+        Path(str(first) + ".sig").write_bytes(Path(str(second) + ".sig").read_bytes())
+        res = self.verify()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn(f"{first.stem}: bad signature", res.stdout)
+
+    def test_configured_key_signs_every_run(self):
+        cfg_path = self.tmp / ".agents" / "engineering.json"
+        cfg = json.loads(cfg_path.read_text())
+        cfg["evidence"] = {"signing_key": str(self.key)}
+        cfg_path.write_text(json.dumps(cfg))
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "fast").returncode, 0)
+        self.assertEqual(self.verify("--require-signed").returncode, 0)
+
+    def test_no_key_is_a_clear_error(self):
+        self.repo.git("config", "gpg.format", "openpgp")  # don't pick up the machine's git SSH signing key
+        eng(self.tmp, "verify", "--profile", "fast")
+        res = eng(self.tmp, "evidence", "sign")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("no signing key", res.stderr)
+
+
 class FreshEvidenceTests(EngTestCase):
     """`eng evidence fresh`: has the current working state been through the gate?"""
 

@@ -52,7 +52,9 @@ not a proof of correctness or security.
    supported.
 10. **Evidence authenticity.** Hash chaining detects accidental or casual edits, not a determined
     rewrite of the whole chain. CI artifact retention and branch protection are the external anchors.
-    Evidence is not signed.
+    Records can be signed with an SSH key (`eng evidence sign`, or `evidence.signing_key` to sign every
+    run) and checked with `eng evidence verify --allowed-signers`. Signing is opt-in, and a key on the
+    same machine as the agent proves only that the record came from a holder of that key.
 11. **Ownership enforcement.** `eng worktree` records an owner and caps concurrency, but cannot stop a
     separate process from editing the same files. Integration remains a human/agent discipline.
 12. **Hooks are bypassable, and agent hooks are only as live as each harness.** `git commit

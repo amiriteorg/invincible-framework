@@ -1460,14 +1460,93 @@ def write_evidence(root, record, logdir):
     return path, body["sha256"]
 
 
+# Signed evidence (after git's SSH commit signing): `ssh-keygen -Y sign` over the record file, in the
+# "eng-evidence" namespace, checked against a git-style allowed-signers file. Hash chaining catches
+# edits; a signature also ties a record to a key, so rewriting the whole chain needs that key.
+SIG_NAMESPACE = "eng-evidence"
+
+
+def signing_key(root, explicit=None):
+    """The key to sign with: --key, then engineering.json evidence.signing_key, then git's SSH
+    user.signingkey. Returns a path string or None."""
+    if explicit:
+        return os.path.expanduser(explicit)
+    cfg, _ = load_config(root)
+    key = ((cfg or {}).get("evidence") or {}).get("signing_key")
+    if key:
+        return os.path.expanduser(key)
+    fmt = git(root, "config", "--get", "gpg.format")
+    key = git(root, "config", "--get", "user.signingkey")
+    if fmt.ok and fmt.out.strip() == "ssh" and key.ok and key.out.strip():
+        value = key.out.strip()
+        return None if value.startswith("key::") else os.path.expanduser(value)
+    return None
+
+
+def sign_record(path, key):
+    """Write <record>.sig; returns (ok, message)."""
+    if not shutil.which("ssh-keygen"):
+        return False, "ssh-keygen is not installed"
+    sig = Path(str(path) + ".sig")
+    if sig.exists():
+        sig.unlink()
+    res = sh(["ssh-keygen", "-Y", "sign", "-q", "-f", key, "-n", SIG_NAMESPACE, str(path)], timeout=60)
+    if not res.ok or not sig.exists():
+        return False, f"ssh-keygen could not sign: {tail(res.err or res.out, 3, 300)}"
+    return True, str(sig)
+
+
+def check_signature(path, allowed):
+    """None when the record's signature verifies against `allowed`, else the problem."""
+    sig = Path(str(path) + ".sig")
+    if not sig.exists():
+        return "unsigned"
+    found = sh(["ssh-keygen", "-Y", "find-principals", "-s", str(sig), "-f", str(allowed)], timeout=60)
+    principal = found.out.strip().splitlines()[0] if found.ok and found.out.strip() else None
+    if not principal:
+        return "signed by a key not in the allowed signers"
+    with open(path, "rb") as fh:
+        res = subprocess.run(["ssh-keygen", "-Y", "verify", "-f", str(allowed), "-I", principal,
+                              "-n", SIG_NAMESPACE, "-s", str(sig)], stdin=fh, capture_output=True, text=True, timeout=60)
+    return None if res.returncode == 0 else "bad signature"
+
+
 def cmd_evidence(args):
     root = Path(args.root)
+    if args.action == "sign":
+        key = signing_key(root, args.key)
+        if not key:
+            print("eng evidence: no signing key. Pass --key, set evidence.signing_key in engineering.json, "
+                  "or configure git SSH signing (gpg.format=ssh, user.signingkey)", file=sys.stderr)
+            return 2
+        index = evidence_dir(root) / "index.jsonl"
+        lines = [json.loads(l) for l in index.read_text(encoding="utf-8").splitlines() if l.strip()] if index.exists() else []
+        if not lines:
+            print("eng evidence: no evidence to sign", file=sys.stderr)
+            return 1
+        if args.id and not re.fullmatch(r"[A-Za-z0-9._-]+", args.id):
+            print("eng evidence: invalid record id", file=sys.stderr)
+            return 2
+        entry = next((e for e in lines if e["id"] == args.id), None) if args.id else lines[-1]
+        if not entry:
+            print(f"eng evidence: no such record {args.id}", file=sys.stderr)
+            return 1
+        ok, message = sign_record(root / entry["file"], key)
+        print(f"eng evidence: signed {entry['id']} -> {rel(root, Path(message))}" if ok else f"eng evidence: {message}",
+              file=sys.stdout if ok else sys.stderr)
+        return 0 if ok else 1
     if args.action == "verify":
         indexes = [d / "index.jsonl" for d in evidence_dirs(root)]
         if not indexes:
             print("eng evidence: no evidence index")
             return 1
-        failures, total = [], 0
+        failures, total, signed, unsigned = [], 0, 0, 0
+        if args.allowed_signers and not shutil.which("ssh-keygen"):
+            print("eng evidence: --allowed-signers needs ssh-keygen", file=sys.stderr)
+            return 2
+        if args.allowed_signers and not Path(args.allowed_signers).is_file():
+            print(f"eng evidence: no allowed-signers file at {args.allowed_signers}", file=sys.stderr)
+            return 2
         for index in indexes:
             try:
                 entries = [json.loads(l) for l in index.read_text(encoding="utf-8").splitlines() if l.strip()]
@@ -1494,13 +1573,24 @@ def cmd_evidence(args):
                 if entry.get("prev_sha256") != prev:
                     failures.append(f"{entry['id']}: broken chain link")
                 prev = claimed
+                if args.allowed_signers:
+                    problem = check_signature(path, args.allowed_signers)
+                    if problem == "unsigned":
+                        unsigned += 1
+                        if args.require_signed:
+                            failures.append(f"{entry['id']}: unsigned")
+                    elif problem:
+                        failures.append(f"{entry['id']}: {problem}")
+                    else:
+                        signed += 1
         if failures:
             print("eng evidence: FAILED")
             for f in failures:
                 print(f"  {f}")
             return 1
         where = ", ".join(rel(root, i.parent) for i in indexes)
-        print(f"eng evidence: ok ({total} record(s) in {where})")
+        sigs = f"; {signed} signed, {unsigned} unsigned" if args.allowed_signers else ""
+        print(f"eng evidence: ok ({total} record(s) in {where}{sigs})")
         return 0
     if args.action == "fresh":
         snap = git_snapshot(root)
@@ -1676,6 +1766,11 @@ def cmd_verify(args):
     }
     try:
         path, digest = write_evidence(root, record, logdir)
+        configured_key = (cfg.get("evidence") or {}).get("signing_key")
+        if configured_key:
+            signed_ok, message = sign_record(path, os.path.expanduser(configured_key))
+            if not signed_ok:
+                unverified.append(f"evidence signature: {message}")
     except OSError as exc:
         # The checks ran, but nothing can vouch for them: report the results, call the run blocked.
         print(f"eng verify: checks finished with {status.upper()}, but the evidence record could not be "
@@ -3575,12 +3670,17 @@ def main(argv=None):
     p.set_defaults(func=cmd_guard)
 
     p = sub.add_parser("evidence", help="inspect and verify the evidence chain")
-    p.add_argument("action", choices=["verify", "list", "show", "fresh"])
+    p.add_argument("action", choices=["verify", "list", "show", "fresh", "sign"])
     p.add_argument("id", nargs="?", default=None)
     p.add_argument("--require-head", action="store_true",
                    help="fresh: also require evidence for a clean HEAD")
     p.add_argument("--hook", action="store_true",
                    help="fresh: exit 2 with the reason on stderr when stale (Stop-hook protocol)")
+    p.add_argument("--key", default=None, help="sign: SSH key (default: engineering.json evidence.signing_key, "
+                                               "then git's SSH user.signingkey)")
+    p.add_argument("--allowed-signers", default=None,
+                   help="verify: also check signatures against this git-style allowed-signers file")
+    p.add_argument("--require-signed", action="store_true", help="verify: with --allowed-signers, fail unsigned records")
     p.set_defaults(func=cmd_evidence)
 
     p = sub.add_parser("worktree", help="isolated worktrees")

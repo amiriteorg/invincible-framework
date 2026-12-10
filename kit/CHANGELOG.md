@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.15.0 — 2026-12-10
+
+- **Signed evidence.** `eng evidence sign` signs a record with an SSH key (`ssh-keygen -Y sign`, in the
+  `eng-evidence` namespace), the same mechanism as git's SSH commit signing.
+  - **Which key:** `--key`, then `evidence.signing_key` in `engineering.json` (which also signs every
+    `eng verify` run), then git's SSH `user.signingkey`.
+  - **Checking:** `eng evidence verify --allowed-signers <file>` checks every signature against a
+    git-style allowed-signers file. `--require-signed` also fails any record with no signature.
+  - **Tests:** an unknown key fails, and so does a signature copied from another record.
+  - **Unchanged:** `eng evidence verify` with no flags behaves exactly as before.
+
 ## 1.14.0 — 2026-12-10
 
 - **`eng mutate` beyond Python.** JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++, Dart and Scala files

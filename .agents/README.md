@@ -63,7 +63,8 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng perf-check ...` | Compare measured metrics with an accepted baseline; fail on a regression beyond the tolerance. |
 | `eng guard staged` | Pre-commit guard: secrets, conflict markers, sensitive/large files. |
 | `eng worktree create/list/remove` | Isolated `.worktrees/<name>` with an owner record. |
-| `eng evidence verify/list/show` | Recompute hashes and check the evidence chain. |
+| `eng evidence verify/list/show` | Recompute hashes and check the evidence chain. `--allowed-signers F [--require-signed]` also checks signatures. |
+| `eng evidence sign [id] [--key K]` | Sign a record (default: the latest) with an SSH key, as git signs commits. |
 | `eng evidence fresh [--hook]` | Does a record (any verdict) cover the exact current tree? The stop gate. |
 | `eng mutate <file> --test <cmd>` | Mutation testing for Python and the C family (JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++): change the code in small ways; survivors are behavior no test notices. |
 | `eng task check <TASK.md> [--run]` | Every acceptance criterion names a check; `--run` executes them. |
