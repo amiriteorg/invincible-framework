@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.9.0 — 2026-12-10
+
+- **`eng impact` lists dependents.** Files that use names defined in the changed files, strongest first,
+  from the same reference graph as `eng map`. For Rust, a reference only counts within the same crate or
+  toward a crate the referencing crate declares in its Cargo.toml (tried on polykrom: before this,
+  `crates/engine` appeared to depend on `crates/ui-egui`). Changed test files are never dependency
+  targets. `_tests.rs`-style files count as tests in map weighting.
+
 ## 1.8.0 — 2026-12-10
 
 - **Eval tasks from real bugs.** `real-quoted-split` (Invincible 1.5.2: the guard split quoted text into

@@ -459,6 +459,34 @@ class ImpactTests(EngTestCase):
         text = eng(self.tmp, "impact", "--base", "HEAD").stdout
         self.assertIn("skills to load:", text)
 
+    def test_dependents_come_from_the_reference_graph(self):
+        self.repo.write("core/money.py", "class Money:\n    pass\n\n\ndef parse_amount(t):\n    return Money()\n")
+        self.repo.write("billing/invoice.py", "from core.money import Money, parse_amount\n\ndef total(x):\n    return parse_amount(x)\n")
+        self.repo.write("billing/refund.py", "from core.money import Money\n\ndef refund():\n    return Money()\n")
+        self.repo.write("reports/summary.py", "def summary():\n    return 1\n")
+        self.repo.init()
+        self.repo.write("core/money.py", "class Money:\n    pass\n\n\ndef parse_amount(t):\n    return Money()  # changed\n")
+        data = json.loads(eng(self.tmp, "impact", "--base", "HEAD", "--json").stdout)
+        dependents = [d["file"] for d in data["dependents"]]
+        self.assertEqual(sorted(dependents), ["billing/invoice.py", "billing/refund.py"])
+        self.assertEqual(dependents[0], "billing/invoice.py")  # uses two of its names
+        self.assertIn("dependents:", eng(self.tmp, "impact", "--base", "HEAD").stdout)
+
+    def test_rust_dependents_respect_crate_dependencies(self):
+        self.repo.write("Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n')
+        self.repo.write("crates/ui/Cargo.toml", '[package]\nname = "ui"\n\n[dependencies]\nengine = { path = "../engine" }\n')
+        self.repo.write("crates/ui/src/panel.rs", "pub struct Panel;\npub fn draw_panel() {}\n")
+        self.repo.write("crates/ui/src/app.rs", "use crate::panel::Panel;\nfn run() { let _p = Panel; }\n")
+        self.repo.write("crates/engine/Cargo.toml", '[package]\nname = "engine"\n')
+        self.repo.write("crates/engine/src/lib.rs", "// The Panel word appears here but engine cannot depend on ui.\npub fn Panel_count() -> usize { 0 }\n")
+        self.repo.write("crates/ui/src/panel_tests.rs", "use super::Panel;\n")
+        self.repo.init()
+        self.repo.write("crates/ui/src/panel.rs", "pub struct Panel;\npub fn draw_panel() {} // changed\n")
+        self.repo.write("crates/ui/src/panel_tests.rs", "use super::Panel; // changed\n")
+        data = json.loads(eng(self.tmp, "impact", "--base", "HEAD", "--json").stdout)
+        self.assertEqual([d["file"] for d in data["dependents"]], ["crates/ui/src/app.rs"])
+        self.assertEqual(data["dependents"][0]["uses"], ["crates/ui/src/panel.rs"])
+
     def test_skill_path_globs_parse(self):
         skills = eng_lib.skill_paths(KIT / "skills")
         self.assertIn("*.swift", skills["apple-platforms"])

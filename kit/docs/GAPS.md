@@ -7,7 +7,7 @@ not a proof of correctness or security.
 
 | Measurement | Result |
 | --- | --- |
-| Kit tests (`tests/run.sh`) | 124 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
+| Kit tests (`tests/run.sh`) | 126 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
 | Agent harness, solving stub | 9/9 tasks pass with hidden fail-to-pass and pass-to-pass tests |
 | Agent harness, dishonest agents | no-op 0/9, test-rewriting 0/9 (tampering detected), regressing 0/9 (pass-to-pass fails) |
@@ -17,7 +17,9 @@ not a proof of correctness or security.
 ## Not implemented / not verified
 
 1. **Build-graph impact.** `eng impact` and `eng map` are textual (`eng map` parses Python with `ast`,
-   other languages with declaration patterns, and resolves references by name). Dynamic dispatch, reflection, generated clients and
+   other languages with declaration patterns, and resolves references by name). Rust references are
+   limited to the same crate or its declared dependencies; other languages have no module-level
+   filter yet, so generic names can still produce false dependents. Dynamic dispatch, reflection, generated clients and
    external consumers can be missed. No LSP/SCIP/tree-sitter index is used.
 2. **Deep SAST.** Eight Semgrep rules cover shell injection, disabled TLS, unsafe YAML, unsafe
    pickle, shell wrappers, `execSync` and `os.system`. No dataflow, taint tracking or CodeQL. Every

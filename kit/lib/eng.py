@@ -856,6 +856,7 @@ def impact_data(root, base):
         return {
             "schema": IMPACT_SCHEMA, "base": base, "changed_files": [], "symbols": [],
             "references": [], "likely_tests": [], "contract_surfaces": [], "risks": [], "skills": [],
+            "dependents": [],
             "heuristic": True,
             "caveat": "Symbol and reference discovery is textual. Confirm build-graph and dynamic references before relying on it.",
         }
@@ -893,6 +894,7 @@ def impact_data(root, base):
         "contract_surfaces": contracts,
         "risks": risks,
         "skills": skills_for(files),
+        "dependents": dependents_of(root, files)[:30],
         "heuristic": True,
         "caveat": "Symbol and reference discovery is textual. Confirm build-graph and dynamic references before relying on it.",
     }
@@ -937,6 +939,10 @@ def cmd_impact(args):
             print(f"  {c}")
     for risk in data["risks"]:
         print(f"risk: {risk}")
+    if data.get("dependents"):
+        print("dependents: (files that use what changed, from the eng map reference graph)")
+        for d in data["dependents"][:15]:
+            print(f"  {d['file']:<48} uses {', '.join(d['uses'])}")
     if data.get("skills"):
         print("skills to load: " + ", ".join(data["skills"]) + "  (.agents/skills/<name>/SKILL.md)")
     print("caveat: textual analysis; confirm before relying on it")
@@ -2394,7 +2400,51 @@ def pagerank(nodes, edges, personal=None, damping=0.85, rounds=50):
     return rank
 
 
-def map_data(root, focus=None):
+MAP_AUX = re.compile(r"(^|/)(tests?|spec|fixtures?|evals?|examples?|vendor|third_party|scripts|bench(marks?)?|assets|tools|docs)(/|$)"
+                     r"|(^|/)test_[^/]*$|_tests?\.[a-z]+$|\.(test|spec)\.[a-z]+$")
+
+
+def rust_crates(root, files):
+    """{file: (crate, {crates it may use})} for Rust files, from the nearest Cargo.toml with a [package].
+    A file outside any package is absent (no restriction applies to it)."""
+    import tomllib
+    manifests, out = {}, {}
+
+    def manifest_for(directory):
+        if directory in manifests:
+            return manifests[directory]
+        path = Path(root) / directory / "Cargo.toml"
+        found = None
+        if path.is_file():
+            try:
+                data = tomllib.loads(path.read_text(encoding="utf-8"))
+            except (OSError, ValueError):
+                data = {}
+            name = (data.get("package") or {}).get("name")
+            if name:
+                deps = set()
+                for table in ("dependencies", "dev-dependencies", "build-dependencies"):
+                    for key, spec in (data.get(table) or {}).items():
+                        deps.add(key.replace("-", "_"))
+                        if isinstance(spec, dict) and spec.get("package"):
+                            deps.add(str(spec["package"]).replace("-", "_"))
+                found = (name.replace("-", "_"), deps)
+        if found is None and directory not in ("", "."):
+            found = manifest_for(str(Path(directory).parent) if str(Path(directory).parent) != "." else "")
+        manifests[directory] = found
+        return found
+
+    for f in files:
+        if f.endswith(".rs"):
+            crate = manifest_for(str(Path(f).parent) if str(Path(f).parent) != "." else "")
+            if crate:
+                out[f] = crate
+    return out
+
+
+def reference_graph(root):
+    """(texts, defs, edges): source files, their definitions, and weighted edges from each file to the
+    files defining top-level names it uses. Shared by `eng map` (ranking) and `eng impact` (dependents)."""
     files = [f for f in (tracked_files(root, include_untracked=True) or [])
              if f.endswith(MAP_SUFFIXES) and not f.startswith(".agents/")]
     defs, texts = {}, {}
@@ -2420,8 +2470,14 @@ def map_data(root, focus=None):
         for w in set(words) & definers.keys():
             df[w] = df.get(w, 0) + 1
     n_files = max(len(texts), 1)
-    aux = re.compile(r"(^|/)(tests?|spec|fixtures?|evals?|examples?|vendor|third_party|scripts|bench(marks?)?|assets|tools|docs)(/|$)"
-                     r"|(^|/)test_[^/]*$|_test\.[a-z]+$|\.(test|spec)\.[a-z]+$")
+    aux = MAP_AUX
+    crates = rust_crates(root, texts)
+
+    def reachable(src, dst):
+        """Rust: a file can only use what its own crate or the crates it depends on define."""
+        a, b = crates.get(src), crates.get(dst)
+        return not (a and b) or a[0] == b[0] or b[0] in a[1]
+
     edges = {}
     for f, words in idents.items():
         counts = {}
@@ -2431,12 +2487,34 @@ def map_data(root, focus=None):
                 continue
             idf = math.log((n_files + 1) / df.get(ident, 1))
             for target in targets:
-                if target != f:
+                if target != f and reachable(f, target):
                     weight = idf / len(targets) * (0.3 if aux.search(target) else 1.0)
                     counts[target] = counts.get(target, 0) + weight
         if counts:
             # Damp very common names so one popular identifier does not dominate.
             edges[f] = {t: c ** 0.5 for t, c in counts.items()}
+    return texts, defs, edges
+
+
+def dependents_of(root, changed):
+    """Files that use names defined in the changed files, strongest first."""
+    texts, _, edges = reference_graph(root)
+    changed = set(changed)
+    out = []
+    for f, targets in edges.items():
+        if f in changed:
+            continue
+        # Tests are not something other code depends on.
+        hits = {t: w for t, w in targets.items() if t in changed and not MAP_AUX.search(t)}
+        if hits:
+            out.append({"file": f, "weight": round(sum(hits.values()), 3), "uses": sorted(hits)})
+    return sorted(out, key=lambda d: (-d["weight"], d["file"]))
+
+
+def map_data(root, focus=None):
+    import math
+    texts, defs, edges = reference_graph(root)
+    aux = MAP_AUX
     # Tests, fixtures and examples matter less as starting points than product code.
     # Prior: substantial modules (many top-level definitions) matter more than small fixtures.
     personal = {v: (0.2 if aux.search(v) else 1.0) * math.sqrt(1 + sum(1 for d in defs[v] if d[3])) for v in texts}
