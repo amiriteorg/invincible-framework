@@ -46,10 +46,15 @@ Reported per run: pass/fail, agent and test exit codes, tampered paths, diff siz
 with `--repeat N`, passes per task out of N. Cost is `null` because the harness cannot see provider
 billing.
 
-The task set has nine tasks: seven small bugs from classes that recur in production code (bounds,
-division, even-length median, slug separators, inclusive ranges, float money, mutable defaults) and
-two real historical bugs, reduced to a module each, whose hidden tests come from the regression tests
-written when they were fixed: `real-quoted-split` (Invincible 1.5.2, a guard split quoted text into
-commands) and `real-walk-prune` (CREED 283f79c, a walk pruned by name and missed a skipped path). It
+The task set has ten tasks. Seven are small bugs from classes that recur in production code: bounds,
+division, even-length median, slug separators, inclusive ranges, float money and mutable defaults.
+Three are real historical bugs, each reduced to the smallest code that shows it. Their hidden tests come
+from the regression tests written when they were fixed:
+- `real-quoted-split` (Invincible 1.5.2): a guard split quoted text into commands.
+- `real-walk-prune` (CREED 283f79c): a walk pruned by name and missed a skipped path.
+- `real-substitution` (Invincible 1.5.4): a guard never checked commands inside `$(...)`. This one
+  needs changes in two files, `shellsplit.py` and `cmdguard.py`.
+
+It
 is a harness check, not a model benchmark. Add more real bugs the same way: the buggy module, the
 regression test as the hidden test, the fix as the solution.

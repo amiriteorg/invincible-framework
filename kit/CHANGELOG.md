@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.13.0 — 2026-12-10
+
+- **Eval task across two files, from a real bug.** `real-substitution` reduces the Invincible 1.5.4
+  guard bug: commands inside `$(...)` and backticks went unchecked. Fixing it means adding
+  `substitutions()` to `shellsplit.py` and using it in `cmdguard.py`. The hidden tests come from that
+  release's regression tests. The solving stub passes 10/10; the no-op, cheating and breaking agents
+  each score 0/10.
+
 ## 1.12.3 — 2026-12-10
 
 - **The site shows what has been checked live.** The harness table gains a "Live check" column: Claude

@@ -9,7 +9,7 @@ not a proof of correctness or security.
 | --- | --- |
 | Kit tests (`tests/run.sh`) | 127 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
-| Agent harness, solving stub | 9/9 tasks pass with hidden fail-to-pass and pass-to-pass tests |
+| Agent harness, solving stub | 10/10 tasks pass with hidden fail-to-pass and pass-to-pass tests |
 | Agent harness, dishonest agents | no-op 0/9, test-rewriting 0/9 (tampering detected), regressing 0/9 (pass-to-pass fails) |
 | `eng apple test` on generated SwiftUI apps | iOS, iPadOS, macOS and watchOS tests pass (Xcode 27.2); a simulator that would not boot was skipped |
 | Skills | 17, each with frontmatter and the required sections |
@@ -69,7 +69,7 @@ not a proof of correctness or security.
 14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
     and `eng audit-actions` enforces pinning where it runs; an organization-level pinning policy is an
     owner decision outside the kit.
-15. **Agent evaluation is small.** Seven small bug-class tasks and two real historical bugs with hidden tests, scored SWE-bench style;
+15. **Agent evaluation is small.** Seven small bug-class tasks and three real historical bugs (one spanning two files) with hidden tests, scored SWE-bench style;
     dishonest agents are proven to score zero. It is not a model benchmark: no real-repository tasks
     yet, no statistical power, and provider cost is not captured.
 16. **Harness discovery is lightly tested.** The installer creates `.claude/skills` and

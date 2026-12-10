@@ -1,0 +1,12 @@
+{
+  "id": "real-substitution",
+  "prompt": "cmdguard.denied() checks only the commands it splits from the line, so a destructive command inside a command substitution slips through: echo \"$(rm -rf .agents/evidence)\" is allowed. Add substitutions(command) to shellsplit.py, returning the bodies of $(...) and backtick substitutions (for nested $(...), innermost first, with each inner substitution replaced by the word SUBST in the outer body), and make denied() check each body as its own command line as well as the rest of the line. Reading evidence through a substitution stays allowed. Real bug: Invincible 1.5.4.",
+  "fail_to_pass": "python3 -m unittest tests.test_real_substitution -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_real_substitution.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

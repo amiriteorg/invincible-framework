@@ -2,6 +2,7 @@
 import unittest
 
 from calc import clamp, divide
+from cmdguard import denied
 from money import total
 from ranges import parse_range
 from shellsplit import split_commands
@@ -47,6 +48,12 @@ class Basics(unittest.TestCase):
             (Path(d) / "node_modules" / "x.js").write_text("x")
             (Path(d) / "a.py").write_text("a")
             self.assertEqual(list_files(d), ["a.py"])
+
+    def test_guard_plain_commands(self):
+        self.assertTrue(denied("rm -rf .agents/evidence"))
+        self.assertTrue(denied("ls; mv .agents/evidence/a /tmp/a"))
+        self.assertFalse(denied("ls .agents/evidence"))
+        self.assertFalse(denied("rm -rf build"))
 
     def test_parse_single_numbers(self):
         self.assertEqual(parse_range("4,2"), [4, 2])
