@@ -273,6 +273,53 @@ class ActionPinTests(EngTestCase):
                         f"name: t\non: [push]\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n      - uses: {ref}\n")
         self.repo.init()
 
+    # Shapes from WCKDai/platform's fail-closed audit (LAB-1): each hid `owner/action@v1` from the old
+    # line-based reader, which then reported clean.
+    HIDDEN = [
+        '      - "uses": "owner/action@v1"\n',
+        "      - 'uses': 'owner/action@v1'\n",
+        '      - "u\\u0073es": "owner/action@v1"\n',
+        "      - uses:\n          owner/action@v1\n",
+        "      - uses: >-\n          owner/action@v1\n",
+        "      - {uses: owner/action@v1}\n",
+        "      - uses: !!str owner/action@v1\n",
+        "      - &step {uses: owner/action@v1}\n",
+        "      - *step\n",
+        "      - <<: {uses: owner/action@v1}\n",
+    ]
+
+    def test_hidden_uses_is_an_error_not_clean(self):
+        head = "name: t\non: [push]\njobs:\n  t:\n    runs-on: ubuntu-latest\n    steps:\n"
+        for i, step in enumerate(self.HIDDEN):
+            with self.subTest(step=step):
+                self.repo.write(".github/workflows/test.yml", head + step)
+                res = eng(self.tmp, "audit-actions")
+                self.assertEqual(res.returncode, 2, res.stdout)
+                self.assertIn("not clean", res.stdout)
+
+    def test_more_documents_bad_encoding_and_symlinks_are_errors(self):
+        self.workflow("actions/checkout@11d5960a326750d5838078e36cf38b85af677262")
+        wf = self.tmp / ".github" / "workflows" / "test.yml"
+        good = wf.read_text()
+        wf.write_text(good + "---\nname: second\n")
+        self.assertEqual(eng(self.tmp, "audit-actions").returncode, 2)
+        wf.write_bytes(b"\xff\xfe" + good.encode())
+        self.assertEqual(eng(self.tmp, "audit-actions").returncode, 2)
+        wf.write_text(good)
+        (self.tmp / ".github" / "workflows" / "linked.yml").symlink_to(wf)
+        self.assertEqual(eng(self.tmp, "audit-actions").returncode, 2)
+
+    def test_shell_text_and_expressions_are_not_yaml(self):
+        self.repo.write(".github/workflows/test.yml",
+                        "name: t\non: [push]\njobs:\n  t:\n    if: ${{ !cancelled() && !github.event.pull_request.draft }}\n"
+                        "    runs-on: ubuntu-latest\n    steps:\n"
+                        "      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4\n"
+                        "      - run: |\n          case \"$x\" in *KEY) echo &x ;; esac\n          uses: not/a@step\n"
+                        "      - name: \"uses: in a string\"\n")
+        self.repo.init()
+        res = eng(self.tmp, "audit-actions")
+        self.assertEqual(res.returncode, 0, res.stdout)
+
     def test_pinned_sha_passes(self):
         self.workflow("actions/checkout@11d5960a326750d5838078e36cf38b85af677262")
         res = eng(self.tmp, "audit-actions")

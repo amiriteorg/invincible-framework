@@ -1026,15 +1026,156 @@ def cmd_impact(args):
 # ----------------------------------------------------------------------------- actions
 
 
+# The pin audit reads workflows without a YAML parser (stdlib only), so it accepts exactly one shape,
+# `uses: owner/repo@ref` (key plain, value on the same line, plain or simply quoted), and calls
+# everything else that could carry a reference an error, never clean. After WCKDai/platform's
+# fail-closed audit (LAB-1): quoted or escaped keys, flow mappings, block scalars, values on the next
+# line, anchors/aliases/merge keys, tags and multiple documents all hid unpinned actions from a
+# line-based reader.
+_USES_PLAIN = re.compile(r"""^\s*(?:-\s+)?uses:[ \t]+(["']?)([^"'\s#]+)\1[ \t]*(?:#.*)?$""")
+_QUOTED_KEY = re.compile(r"""(?:^\s*(?:-\s+)*|[{,]\s*)(["'])((?:[^"'\\]|\\.)*)\1\s*:""")
+
+
+def _mentions_uses_key(line, bare):
+    """True when the line has a `uses` mapping key in any spelling: plain, or quoted/escaped as a key."""
+    if re.search(r"(?:^|[\s{,-])uses\s*:", bare):
+        return True
+    for m in _QUOTED_KEY.finditer(line):
+        quote, body = m.group(1), m.group(2)
+        try:
+            key = json.loads('"' + body + '"') if quote == '"' else body.replace("''", "'")
+        except ValueError:
+            key = body
+        if key == "uses":
+            return True
+    return False
+# Tags, anchors and aliases can only begin a node: the value after `key: ` or `- `, or an item in a
+# flow collection. A `!` or `*` inside a plain scalar (GitHub's `${{ !cancelled() }}`) is just text.
+_NODE_PROPERTY = re.compile(r"^(?:!!?[A-Za-z]|&[A-Za-z0-9_-]|\*[A-Za-z0-9_-])")
+_PROPERTY_NAMES = {"!": "tag", "&": "anchor", "*": "alias"}
+
+
+def _node_starts(bare):
+    """The text at each place a YAML node can start on this line (quotes already blanked)."""
+    rest = bare.lstrip()
+    while rest.startswith("- ") or rest == "-":
+        rest = rest[1:].lstrip()
+    key = re.match(r"^[^\s\[\]{},][^:]*?:(?:\s+|$)", rest)
+    value = rest[key.end():] if key else rest
+    starts = [value]
+    if value[:1] in "[{":  # a flow collection: every item and every value inside it starts a node
+        starts += [m.group(1) for m in re.finditer(r"[\[{,:]\s*([^\s,\]}][^,\]}]*)", value)]
+    return starts
+
+
+WORKFLOW_LIMIT = 1_000_000
+
+
+def _strip_quoted(line):
+    """The line with quoted strings and comments blanked, so YAML syntax inside strings is ignored."""
+    out, quote, i = [], None, 0
+    while i < len(line):
+        c = line[i]
+        if quote:
+            if c == "\\" and quote == '"':
+                i += 2
+                continue
+            if c == quote:
+                quote = None
+            out.append(" ")
+        elif c in "\"'":
+            quote = c
+            out.append(" ")
+        elif c == "#" and (i == 0 or line[i - 1] in " \t"):
+            break
+        else:
+            out.append(c)
+        i += 1
+    return "".join(out)
+
+
+def workflow_files(root):
+    """(files, errors): active workflows and installed kit templates. An unreadable directory or a
+    symlinked file is an error, not an empty audit."""
+    files, errors = [], []
+    for rel_dir in (".github/workflows", ".agents/ci"):
+        directory = Path(root) / rel_dir
+        if not directory.exists():
+            continue
+        if directory.is_symlink():
+            errors.append({"workflow": rel_dir, "line": 0, "reason": "workflow directory is a symlink"})
+            continue
+        try:
+            names = sorted(p for p in directory.iterdir() if p.suffix in (".yml", ".yaml"))
+        except OSError as exc:
+            errors.append({"workflow": rel_dir, "line": 0, "reason": f"cannot list: {exc}"})
+            continue
+        for path in names:
+            if path.is_symlink():
+                errors.append({"workflow": rel(root, path), "line": 0, "reason": "workflow file is a symlink"})
+            else:
+                files.append(path)
+    return files, errors
+
+
 def action_refs(root):
+    """(refs, errors) from every workflow; see the comment above for what counts as an error."""
     refs = []
-    for path in sorted((Path(root) / ".github" / "workflows").glob("*.y*ml")):
-        text = read_text(path, limit=1_000_000)
-        for lineno, line in enumerate(text.splitlines(), 1):
-            match = re.match(r"\s*(?:-\s*)?uses:\s*[\"']?([^\"'\s#]+)", line)
+    files, errors = workflow_files(root)
+    for path in files:
+        name = rel(root, path)
+        try:
+            raw = path.read_bytes()
+        except OSError as exc:
+            errors.append({"workflow": name, "line": 0, "reason": f"cannot read: {exc}"})
+            continue
+        if len(raw) > WORKFLOW_LIMIT:
+            errors.append({"workflow": name, "line": 0, "reason": f"larger than {WORKFLOW_LIMIT} bytes"})
+            continue
+        try:
+            text = raw.decode("utf-8")
+        except UnicodeDecodeError:
+            errors.append({"workflow": name, "line": 0, "reason": "not UTF-8"})
+            continue
+        if not text.strip():
+            errors.append({"workflow": name, "line": 0, "reason": "empty workflow"})
+            continue
+        lines = text.splitlines()
+        block_indent = None  # inside a `|`/`>` block scalar: lines indented deeper are text, not YAML
+        for lineno, line in enumerate(lines, 1):
+            indent = len(line) - len(line.lstrip())
+            if block_indent is not None:
+                if not line.strip() or indent > block_indent:
+                    continue
+                block_indent = None
+            bare = _strip_quoted(line)
+            if re.search(r"(?:^|[\s:-])[|>][0-9+-]*\s*$", bare):
+                block_indent = indent
+                if _mentions_uses_key(line, bare):  # `uses: >-` hides the reference in the block
+                    errors.append({"workflow": name, "line": lineno,
+                                   "reason": "`uses` with a block scalar; write `uses: owner/repo@<sha>` on one line"})
+                continue
+            if lineno > 1 and re.match(r"^---\s*(#.*)?$", line):
+                errors.append({"workflow": name, "line": lineno, "reason": "multiple YAML documents"})
+            if re.match(r"^\s*(?:-\s+)*<<\s*:", bare) or re.search(r"[{,]\s*<<\s*:", bare):
+                errors.append({"workflow": name, "line": lineno,
+                               "reason": "YAML merge key: the audit cannot follow it; write the step out"})
+            for start in _node_starts(bare):
+                prop = _NODE_PROPERTY.match(start)
+                if prop:
+                    what = _PROPERTY_NAMES[prop.group()[0]]
+                    errors.append({"workflow": name, "line": lineno,
+                                   "reason": f"YAML {what}: the audit cannot follow it; write the step out"})
+                    break
+            if not _mentions_uses_key(line, bare) or line.lstrip().startswith("#"):
+                continue
+            match = _USES_PLAIN.match(line)
             if match:
-                refs.append({"workflow": str(path.relative_to(root)), "line": lineno, "ref": match.group(1)})
-    return refs
+                refs.append({"workflow": name, "line": lineno, "ref": match.group(2)})
+            else:
+                errors.append({"workflow": name, "line": lineno,
+                               "reason": "`uses` in a form the audit cannot read; write `uses: owner/repo@<sha>`"})
+    return refs, errors
 
 
 def audit_actions_data(root):
@@ -1044,7 +1185,8 @@ def audit_actions_data(root):
         allowed = [line.strip() for line in allow_path.read_text(encoding="utf-8").splitlines()
                    if line.strip() and not line.strip().startswith("#")]
     findings, passed, exceptions = [], [], []
-    for item in action_refs(root):
+    refs, errors = action_refs(root)
+    for item in refs:
         ref = item["ref"]
         if ref.startswith("./"):
             passed.append(item)
@@ -1066,7 +1208,7 @@ def audit_actions_data(root):
             passed.append(item)
         else:
             findings.append({**item, "reason": f"action is pinned to a mutable ref {rev!r}, not a 40-hex commit"})
-    return {"schema": "eng-actions/v1", "findings": findings, "passed": len(passed),
+    return {"schema": "eng-actions/v1", "findings": findings, "passed": len(passed), "errors": errors,
             "exceptions": exceptions, "checked": len(passed) + len(findings) + len(exceptions)}
 
 
@@ -1139,20 +1281,24 @@ def cmd_audit_actions(args):
     if args.json:
         print(json.dumps(data, indent=2, sort_keys=True))
     else:
+        for e in data["errors"]:
+            print(f"  error {e['workflow']}:{e['line']}: {e['reason']}")
+        if data["errors"]:
+            print(f"eng audit-actions: {len(data['errors'])} error(s); the audit is incomplete, not clean")
         if data["findings"]:
             print(f"eng audit-actions: {len(data['findings'])} unpinned action reference(s)")
             for f in data["findings"]:
                 print(f"  {f['workflow']}:{f['line']}: {f['ref']} — {f['reason']}")
             print("Pin to a full 40-hex commit SHA. Add a reviewed exception to "
                   ".agents/config/actions-allow.txt only when pinning is impossible.")
-        else:
+        elif not data["errors"]:
             print(f"eng audit-actions: clean ({data['passed']} pinned reference(s), "
                   f"{len(data['exceptions'])} reviewed exception(s))")
         if data["exceptions"]:
             print("exceptions:")
             for e in data["exceptions"]:
                 print(f"  {e['workflow']}:{e['line']}: {e['ref']}")
-    return 1 if data["findings"] else 0
+    return 2 if data["errors"] else 1 if data["findings"] else 0
 
 
 # ----------------------------------------------------------------------------- security

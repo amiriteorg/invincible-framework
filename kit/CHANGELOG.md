@@ -1,5 +1,21 @@
 # Changelog
 
+## 1.21.0 — 2026-12-10
+
+- **The pin audit reports errors instead of a false clean.** This is the last part of WCKDai/platform's
+  hardening (LAB-1). Platform's audit uses a YAML parser; the kit stays stdlib-only, so it accepts one
+  readable shape, `uses: owner/repo@ref` on one line.
+  - **Now errors:** quoted, single-quoted or escaped `uses` keys; flow mappings; a value on the next
+    line or in a block scalar; anchors, aliases, merge keys and tags; multiple documents; non-UTF-8
+    or oversized files; symlinked files or directories. Each of these used to hide an unpinned action
+    from the old line reader, which then reported clean.
+  - **Exit code:** 2 means the audit is incomplete.
+  - **Templates:** installed templates in `.agents/ci/` are audited too.
+  - **Not errors:** shell inside `run: |` blocks, `!` in `${{ }}` expressions, and "uses:" inside
+    strings stay text.
+  - **Checked on real workflows:** polycore, sovware, platform, omnid and amity report no false
+    errors.
+
 ## 1.20.0 — 2026-12-10
 
 - **The gitleaks scan copy matches what's committed and is never published.** More hardening from
