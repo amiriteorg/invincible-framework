@@ -147,6 +147,56 @@ class GuardTests(EngTestCase):
         self.assertEqual(res.returncode, 0, res.stdout)
 
 
+    # Hardening found in WCKDai/platform's fork of the kit (LAB-1): scan what is committed, not the disk.
+    def test_staged_secret_is_found_even_when_the_disk_copy_is_clean(self):
+        self.repo.write("README.md", "x\n")
+        self.repo.init()
+        self.repo.write("leak.py", 'KEY = "AKIAQ7Z2X4M9P1L8V3N6"\n')
+        self.repo.stage("leak.py")
+        self.repo.write("leak.py", "KEY = None\n")  # disk is clean; the index still holds the secret
+        res = eng(self.tmp, "guard", "staged")
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("aws-access-key", res.stdout)
+
+    def test_clean_index_passes_even_when_the_disk_copy_is_dirty(self):
+        self.repo.write("README.md", "x\n")
+        self.repo.init()
+        self.repo.write("ok.py", "KEY = None\n")
+        self.repo.stage("ok.py")
+        self.repo.write("ok.py", 'KEY = "AKIAQ7Z2X4M9P1L8V3N6"\n')  # not staged, so not committed
+        self.assertEqual(eng(self.tmp, "guard", "staged").returncode, 0)
+
+    def test_symlink_that_becomes_a_file_is_scanned(self):
+        self.repo.write("README.md", "x\n")
+        os.symlink("README.md", self.tmp / "link")
+        self.repo.init()
+        (self.tmp / "link").unlink()
+        self.repo.write("link", 'KEY = "AKIAQ7Z2X4M9P1L8V3N6"\n')
+        self.repo.stage("link")
+        res = eng(self.tmp, "guard", "staged")
+        self.assertEqual(res.returncode, 1, res.stdout)
+
+    def test_all_scans_tracked_files_in_build_like_directories(self):
+        self.repo.write("README.md", "x\n")
+        self.repo.init()
+        for path in ("dist/config.js", "node_modules/pkg/config.txt", "target/env.txt"):
+            self.repo.write(path, 'KEY = "AKIAQ7Z2X4M9P1L8V3N6"\n')
+            self.repo.git("add", "-f", path)
+        res = eng(self.tmp, "guard", "--all")
+        self.assertEqual(res.returncode, 1, res.stdout)
+        for path in ("dist/config.js", "node_modules/pkg/config.txt", "target/env.txt"):
+            self.assertIn(path, res.stdout)
+
+    def test_unreadable_index_fails_closed(self):
+        self.repo.write("README.md", "x\n")
+        self.repo.init()
+        self.repo.write("a.py", "x = 1\n")
+        self.repo.stage("a.py")
+        (self.tmp / ".git" / "index").write_bytes(b"garbage")
+        res = eng(self.tmp, "guard", "staged")
+        self.assertEqual(res.returncode, 2, res.stdout + res.stderr)
+
+
 class VerifyTests(EngTestCase):
     def test_pass_writes_verifiable_evidence(self):
         self.init_basic()

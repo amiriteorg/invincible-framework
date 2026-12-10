@@ -88,20 +88,22 @@ def main():
                 record(f"{tool} planted issue", "finding", f"{r.get('status')} ({r.get('findings')})",
                        r.get("status") == "findings" and (r.get("findings") or 0) >= 1)
 
-        # 4. Change-impact should locate the changed symbol and its test.
+        # 4. Apply the fix. Change-impact on that uncommitted change should locate the changed symbol
+        # and its test. (It used to run on a clean tree and passed only because a scanner's copy of
+        # the sources sat untracked in the evidence directory.)
+        res = run(["git", "apply", "fix.patch"], cwd=tmp)
+        if res.returncode != 0:
+            notes.append(f"fix.patch failed: {res.stderr}")
         res = eng(tmp, "impact", "--base", "HEAD", "--json")
         impact_ok = False
         if res.returncode == 0:
             data = json.loads(res.stdout)
             names = {s["name"] for s in data.get("symbols", [])}
             files = {r["file"] for r in data.get("references", [])}
-            impact_ok = "divide" in names and "tests/test_calc.py" in files
+            impact_ok = data.get("changed_files") == ["calc.py"] and "divide" in names and "tests/test_calc.py" in files
         record("impact finds symbol and test", "found", "found" if impact_ok else "missing", impact_ok)
 
-        # 5. Apply the fix and remove the planted issues.
-        res = run(["git", "apply", "fix.patch"], cwd=tmp)
-        if res.returncode != 0:
-            notes.append(f"fix.patch failed: {res.stderr}")
+        # 5. Remove the planted issues and commit the fixed state.
         (tmp / "leak.py").unlink(missing_ok=True)
         (tmp / "runner.py").unlink(missing_ok=True)
         git(tmp, "add", "-A")

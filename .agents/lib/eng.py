@@ -679,25 +679,16 @@ def allowed(path, patterns):
     return any(fnmatch.fnmatch(path, p) or (p.endswith("/") and path.startswith(p)) for p in patterns)
 
 
-def scan_file(root, path, allow):
+def scan_content(relpath, raw, allow):
+    """Findings for one file's bytes (None means content not scanned, e.g. a symlink)."""
     findings = []
-    relpath = rel(root, path)
     if allowed(relpath, allow):
         return findings
-    name = Path(path).name
-    if name in DENY_NAMES or Path(path).suffix.lower() in DENY_SUFFIXES:
+    name = Path(relpath).name
+    if name in DENY_NAMES or Path(relpath).suffix.lower() in DENY_SUFFIXES:
         findings.append((relpath, 0, "sensitive-file", f"refusing to commit sensitive file name {name}"))
-    p = Path(path)
-    if p.is_symlink() or not p.is_file():
+    if raw is None:
         return findings
-    try:
-        size = p.stat().st_size
-    except OSError:
-        return findings
-    if size > MAX_SCAN_BYTES:
-        findings.append((relpath, 0, "large-file", f"{size} bytes exceeds {MAX_SCAN_BYTES}"))
-        return findings
-    raw = p.read_bytes()
     if b"\0" in raw[:8192]:
         return findings
     text = raw.decode("utf-8", errors="replace")
@@ -712,23 +703,105 @@ def scan_file(root, path, allow):
     return findings
 
 
+def index_entries(root, paths=None):
+    """[(path, mode, blob sha)] from the git index (stage 0 or the first conflict stage), or None
+    when git cannot list it. The index is what a commit records, so it is what the guard scans."""
+    args = ["ls-files", "-s", "-z"] + (["--", *paths] if paths else [])
+    res = git(root, *args, timeout=120)
+    if not res.ok:
+        return None
+    out, seen = [], set()
+    for item in res.out.split("\0"):
+        if "\t" not in item:
+            continue
+        meta, path = item.split("\t", 1)
+        mode, sha, _stage = meta.split()
+        if path not in seen:
+            seen.add(path)
+            out.append((path, mode, sha))
+    return out
+
+
+def read_blobs(root, shas):
+    """{sha: bytes or ('large', size)} via one `git cat-file --batch`; None on any git error."""
+    if not shas:
+        return {}
+    unique = list(dict.fromkeys(shas))
+    check = sh(["git", "-C", str(root), "cat-file", "--batch-check"], timeout=120,
+               env={"GIT_OPTIONAL_LOCKS": "0"}, input_text="\n".join(unique) + "\n")
+    if not check.ok:
+        return None
+    sizes = {}
+    for line in check.out.splitlines():
+        parts = line.split()
+        if len(parts) != 3 or parts[1] != "blob":
+            return None
+        sizes[parts[0]] = int(parts[2])
+    small = [x for x in unique if sizes.get(x, MAX_SCAN_BYTES + 1) <= MAX_SCAN_BYTES]
+    blobs = {x: ("large", sizes[x]) for x in unique if x in sizes and x not in small}
+    if small:
+        proc = subprocess.run(["git", "-C", str(root), "cat-file", "--batch"], input=("\n".join(small) + "\n").encode(),
+                              capture_output=True, timeout=300, env={**os.environ, "GIT_OPTIONAL_LOCKS": "0"})
+        if proc.returncode != 0:
+            return None
+        data, pos = proc.stdout, 0
+        for sha in small:
+            nl = data.index(b"\n", pos)
+            header = data[pos:nl].split()
+            if len(header) != 3 or header[0].decode() != sha:
+                return None
+            size = int(header[2])
+            blobs[sha] = data[nl + 1:nl + 1 + size]
+            pos = nl + 1 + size + 1
+    return blobs
+
+
+def scan_index(root, paths, allow):
+    """Findings for these paths as staged, or None when the index cannot be read (fail closed)."""
+    entries = index_entries(root, paths)
+    if entries is None:
+        return None
+    regular = [(p, m, x) for p, m, x in entries if m in ("100644", "100755")]
+    blobs = read_blobs(root, [x for _, _, x in regular])
+    if blobs is None:
+        return None
+    findings = []
+    for path, mode, sha in entries:
+        if mode in ("100644", "100755"):
+            blob = blobs.get(sha)
+            if isinstance(blob, tuple):
+                if not allowed(path, allow):
+                    findings.append((path, 0, "large-file", f"{blob[1]} bytes exceeds {MAX_SCAN_BYTES}"))
+                continue
+            findings += scan_content(path, blob, allow)
+        else:  # symlink (120000) or submodule (160000): the name is checked, nothing is followed
+            findings += scan_content(path, None, allow)
+    return findings, len(entries)
+
+
 def cmd_guard(args):
     root = Path(args.root)
     if not git(root, "rev-parse", "--is-inside-work-tree").ok:
         print("eng guard: not a git repository", file=sys.stderr)
         return 2
     if args.all:
-        paths = [root / f for f in tracked_files(root)]
+        paths = None  # every tracked path, build-like directories included: tracked means committed
     else:
-        res = git(root, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMR")
+        # T: a symlink that became a regular file carries new content too.
+        res = git(root, "diff", "--cached", "--name-only", "-z", "--diff-filter=ACMRT")
         if not res.ok:
             print(f"eng guard: {res.err.strip()}", file=sys.stderr)
             return 2
-        paths = [root / f for f in res.out.split("\0") if f]
+        paths = [f for f in res.out.split("\0") if f]
+        if not paths:
+            print("eng guard: clean (0 file(s) checked)")
+            return 0
     allow = load_allowlist(root)
-    findings = []
-    for path in paths:
-        findings += scan_file(root, path, allow)
+    scanned = scan_index(root, paths, allow)
+    if scanned is None:
+        print("eng guard: could not read the git index; refusing to call this clean", file=sys.stderr)
+        return 2
+    findings, count = scanned
     if findings:
         print(f"eng guard: {len(findings)} finding(s)")
         for path, line, rule, message in findings:
@@ -736,7 +809,7 @@ def cmd_guard(args):
             print(f"  {loc}: {rule}: {message}")
         print("Blocked. Add a precise allowlist entry only after review: .agents/config/guard-allow.txt")
         return 1
-    print(f"eng guard: clean ({len(paths)} file(s) checked)")
+    print(f"eng guard: clean ({count} file(s) checked)")
     return 0
 
 

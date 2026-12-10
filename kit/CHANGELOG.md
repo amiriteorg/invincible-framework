@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.18.0 — 2026-12-10
+
+Hardening carried over from WCKDai/platform's fork of the kit (LAB-1). Its test suite caught behaviour
+the kit lacked:
+
+- **The guard scans what gets committed, not the disk.** `eng guard` reads each staged file's blob
+  from the git index with one `git cat-file --batch`. Before, a secret could be staged and the disk
+  copy then cleaned: the guard passed, and the commit carried the secret. A secret that exists only on
+  disk, unstaged, is no longer reported.
+- **Type changes are scanned.** A symlink that becomes a regular file brings new content, and the
+  staged diff now includes type changes (`T`).
+- **`--all` scans every tracked file**, including ones in `dist/`, `node_modules/`, `target/` and
+  similar directories. If a file is tracked, it gets committed.
+- **The guard fails closed.** When the index or a blob cannot be read, it exits 2 and refuses to
+  report clean.
+- Symlinks and submodules are checked by name and never followed.
+- **The control eval no longer passes by accident.**
+  - The fixture now has the installer's `.gitignore`. Without it, the eval committed its own evidence,
+    including a scanner's copy of the planted secret, and the new guard rightly flagged it.
+  - "Impact finds symbol and test" used to run on a clean tree. It passed only because a scanner's
+    copy of the sources sat untracked in the evidence directory.
+  - Impact is now measured on the real fix, and the changed file must be exactly `calc.py`.
+
 ## 1.17.0 — 2026-12-10
 
 - **Signed provenance ran in a real release.** The `ci/release-attest.yml` workflow ran end to end on

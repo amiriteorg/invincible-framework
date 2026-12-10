@@ -1,0 +1,5 @@
+.agents/evidence/
+.eng-evidence/
+.worktrees/
+.agents/**/__pycache__/
+__pycache__/
