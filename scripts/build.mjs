@@ -1,11 +1,49 @@
 #!/usr/bin/env node
 // Builds site/ (gitignored) from kit/ (the source of truth) and web/ (template, assets, installer).
 // Usage: node scripts/build.mjs
-import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, cpSync } from 'node:fs';
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, cpSync, utimesSync } from 'node:fs';
+import { gzipSync } from 'node:zlib';
 import { join, dirname, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+
+// A POSIX ustar archive written here rather than by tar(1): BSD and GNU tar take different flags for
+// owner and time, and this makes the same bytes on macOS and Linux. Entries are files only, owned by
+// uid/gid 0 with no names.
+function ustar(files, mtime) {
+  const blocks = [];
+  const field = (buf, off, len, value) => buf.write(value, off, len, 'utf8');
+  const octal = (n, len) => n.toString(8).padStart(len - 1, '0') + '\0';
+  for (const { name, mode, data } of files) {
+    let prefix = '';
+    let base = name;
+    if (Buffer.byteLength(name) > 100) {
+      const cut = name.lastIndexOf('/', 155);
+      prefix = name.slice(0, cut);
+      base = name.slice(cut + 1);
+      if (cut < 0 || Buffer.byteLength(base) > 100 || Buffer.byteLength(prefix) > 155) throw new Error(`path too long for ustar: ${name}`);
+    }
+    const h = Buffer.alloc(512);
+    field(h, 0, 100, base);
+    field(h, 100, 8, octal(mode, 8));
+    field(h, 108, 8, octal(0, 8));
+    field(h, 116, 8, octal(0, 8));
+    field(h, 124, 12, octal(data.length, 12));
+    field(h, 136, 12, octal(mtime, 12));
+    field(h, 148, 8, '        ');
+    field(h, 156, 1, '0');
+    field(h, 257, 6, 'ustar\0');
+    field(h, 263, 2, '00');
+    field(h, 345, 155, prefix);
+    let sum = 0;
+    for (const b of h) sum += b;
+    field(h, 148, 8, sum.toString(8).padStart(6, '0') + '\0 ');
+    blocks.push(h, data, Buffer.alloc((512 - (data.length % 512)) % 512));
+  }
+  blocks.push(Buffer.alloc(1024));
+  return Buffer.concat(blocks);
+}
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const kit = join(root, 'kit');
@@ -144,10 +182,14 @@ const stageRoot = join(out, '.stage');
 const stage = join(stageRoot, 'invincible-kit');
 for (const p of kitFiles) cpSync(join(kit, p), join(stage, p));
 const staged = walk(stageRoot);
-for (const p of staged) execFileSync('touch', ['-t', '202601010000', p]);
+const FIXED_TIME = new Date('2026-01-01T00:00:00Z'); // UTC, so the build machine's zone doesn't matter
+for (const p of staged) utimesSync(p, FIXED_TIME, FIXED_TIME);
 const entries = staged.map((p) => relative(stageRoot, p));
-const tar = execFileSync('tar', ['--format', 'ustar', '--uid', '0', '--gid', '0', '--uname', '', '--gname', '', '-cf', '-', ...entries], { cwd: stageRoot, maxBuffer: 64 << 20 });
-const tgz = execFileSync('gzip', ['-n', '-9'], { input: tar, maxBuffer: 64 << 20 });
+const tar = ustar(entries.map((name) => {
+  const path = join(stageRoot, name);
+  return { name, mode: statSync(path).mode & 0o755, data: readFileSync(path) };
+}), FIXED_TIME.getTime() / 1000);
+const tgz = gzipSync(tar, { level: 9 }); // Node writes no timestamp or file name into the header
 writeFileSync(join(out, 'invincible-kit.tar.gz'), tgz);
 const digest = createHash('sha256').update(tgz).digest('hex');
 writeFileSync(join(out, 'invincible-kit.tar.gz.sha256'), `${digest}  invincible-kit.tar.gz\n`);
