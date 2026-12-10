@@ -1,5 +1,38 @@
 # Changelog
 
+## 1.23.0 — 2026-12-10
+
+Fixes for CodeRabbit's review of the rollout to polycore (WCKDai/polycore#65). Each fix has a test that
+fails on 1.22.0.
+
+- **Guard:**
+  - `$(...)` and backticks inside an unquoted heredoc are checked, because they run.
+  - A single `&` separates commands (`true & git add -A`). `2>&1`, `>&2` and `&>file` stay redirects.
+  - A patch's `*** Move to:` destination is checked like any other written path.
+- **Freshness:**
+  - **A failed git command no longer counts as a clean tree.** A failing external diff printed
+    nothing and was read as clean. Dirtiness now comes from `git status --porcelain`, and any
+    failure counts as changed.
+  - **Content identity covers file mode and raw bytes.** A record no longer covers a later
+    `chmod +x`, or a CRLF rewrite under eol normalization. The identity uses `hash-object
+    --no-filters`. When both the record and the current state have this identity, it alone decides.
+  - **The stop gate lets the agent finish when evidence cannot be written anywhere** (disk full,
+    read-only checkout), saying the work is unverified. Before, it blocked until a person interrupted.
+- **Release:**
+  - `release-check` applies `release.require_performance` and `release.require_sbom` from
+    `engineering.json`, even when the caller passes no flags.
+  - The `release-attest.yml` template:
+    - runs in a `release` environment, so required reviewers gate publishing;
+    - keeps `dist/` out of the clean-tree test;
+    - no longer uses `--clobber`, which deletes published assets before replacing them;
+    - notes where to add the performance inputs.
+  - `eng provenance verify` no longer crashes on a statement with no dependencies.
+- **Other:**
+  - The Go preset fails when `gofmt` itself fails or is missing.
+  - Impact analysis and TOML syntax checks work without `tomllib` (Python < 3.11).
+  - **`eng mutate --build <cmd>`** reports mutants that don't build, or that time out, as invalid,
+    not killed. They are left out of the score.
+
 ## 1.22.0 — 2026-12-10
 
 - **A full run that skips security cannot authorize a release.** `eng verify --profile full

@@ -103,6 +103,29 @@ class StrictestDecisionTests(unittest.TestCase):
         self.assertEqual(self.guard.check_bash("ls; pwd")[0], None)
 
 
+class ReviewFindingsPolycore65Tests(unittest.TestCase):
+    """Bypasses CodeRabbit found reviewing WCKDai/polycore#65."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent-hooks"))
+        import guard
+        self.guard = guard
+
+    def test_unquoted_heredoc_expands_substitutions(self):
+        self.assertEqual(self.guard.check_bash("cat <<EOF\n$(git add -A)\nEOF")[0], "deny")
+        self.assertEqual(self.guard.check_bash("cat <<EOF\n`git commit --no-verify -m x`\nEOF")[0], "deny")
+        self.assertIsNone(self.guard.check_bash("cat <<'EOF'\n$(git add -A)\nEOF")[0])
+
+    def test_single_ampersand_separates_commands(self):
+        self.assertEqual(self.guard.check_bash("true & git add -A")[0], "deny")
+        self.assertIsNone(self.guard.check_bash("make 2>&1 | tee log")[0])
+        self.assertIsNone(self.guard.check_bash("cmd &>out; cmd >&2; git add a.txt &")[0])
+
+    def test_patch_move_destination_is_checked(self):
+        patch = "*** Begin Patch\n*** Update File: t.txt\n*** Move to: .eng-evidence/x.json\n@@\n-a\n+b\n*** End Patch\n"
+        self.assertEqual(self.guard.decide({"tool_name": "apply_patch", "tool_input": {"command": patch}}, "codex")[0], "deny")
+
+
 class PrintingIsNotWritingTests(unittest.TestCase):
     """Naming the evidence path in printed text is not an edit; redirecting into it is."""
 

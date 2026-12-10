@@ -23,6 +23,9 @@ jobs:
   attest:
     runs-on: ubuntu-latest
     timeout-minutes: 60
+    # Publishing signs under this repository's identity. Give the `release` environment required
+    # reviewers in Settings > Environments so a tag push alone cannot publish (references/release.md).
+    environment: release
     permissions:
       contents: write   # upload release assets
       id-token: write   # keyless signing identity for cosign
@@ -58,10 +61,14 @@ jobs:
 
       - name: Build release artifacts
         run: |
+          # dist/ holds build output, not source: keep it out of release-check's clean-tree test.
+          echo "dist/" >> .git/info/exclude
           echo "Replace this step with the repository's build; write artifacts to dist/." >&2
           exit 1
 
       - name: Release check and provenance statement
+        # If engineering.json sets release.require_performance, add --performance-baseline and
+        # --performance-current here; release-check fails without them.
         run: |
           set -euo pipefail
           version="${VERSION#v}"
@@ -92,6 +99,8 @@ jobs:
           # A tag push does not create a GitHub release; make one from the notes if it is missing.
           gh release view "$VERSION" >/dev/null 2>&1 \
             || gh release create "$VERSION" --verify-tag --title "$VERSION" --notes-file "docs/releases/${version}.md"
-          gh release upload "$VERSION" --clobber \
+          # No --clobber: replacing assets on a published release deletes them first, and a failed
+          # upload would leave the release without them. A name collision fails the job instead.
+          gh release upload "$VERSION" \
             "dist/${GITHUB_REPOSITORY#*/}-${version}.tar.gz" \
             dist/provenance.intoto.json dist/provenance.sigstore.json

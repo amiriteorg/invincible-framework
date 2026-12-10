@@ -2,6 +2,9 @@
 
 from __future__ import annotations
 
+import argparse
+import contextlib
+import io
 import json
 import os
 import re
@@ -1028,6 +1031,75 @@ class SignedEvidenceTests(EngTestCase):
         self.assertIn("no signing key", res.stderr)
 
 
+class ReviewPolycore65Tests(EngTestCase):
+    """Findings from CodeRabbit's review of WCKDai/polycore#65."""
+
+    def test_failed_git_diff_is_not_a_clean_tree(self):
+        self.init_basic()
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a * b\n")
+        self.repo.git("config", "diff.external", "false")  # the external diff tool fails, printing nothing
+        snap = eng_lib.git_snapshot(self.tmp)
+        self.assertTrue(snap["changed"])
+        self.assertEqual(eng(self.tmp, "evidence", "fresh", "--hook").returncode, 2)
+
+    def test_mode_change_after_verify_is_stale(self):
+        self.init_basic()
+        self.repo.write("tool.sh", "echo hi\n")
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "fast").returncode, 0)
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 0)
+        (self.tmp / "tool.sh").chmod(0o755)
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 1)
+
+    def test_crlf_rewrite_after_verify_is_stale_under_eol_normalization(self):
+        self.init_basic()
+        self.repo.write(".gitattributes", "*.txt text eol=lf\n")
+        self.repo.git("add", ".gitattributes")
+        self.repo.git("commit", "-qm", "attrs")
+        self.repo.write("notes.txt", "a\nb\n")
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "fast").returncode, 0)
+        (self.tmp / "notes.txt").write_bytes(b"a\r\nb\r\n")
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 1)
+
+    def test_stop_gate_lets_go_when_evidence_cannot_be_written(self):
+        self.init_basic()
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 9\n")
+        with unittest.mock.patch.object(eng_lib, "_writable", return_value=False):
+            args = argparse.Namespace(root=str(self.tmp), action="fresh", id=None, require_head=False, hook=True,
+                                      key=None, allowed_signers=None, require_signed=False)
+            with contextlib.redirect_stderr(io.StringIO()) as err:
+                code = eng_lib.cmd_evidence(args)
+        self.assertEqual(code, 0)
+        self.assertIn("cannot be written", err.getvalue())
+
+    def test_gofmt_preset_fails_when_gofmt_is_missing(self):
+        self.repo.write("go.mod", "module x\n")
+        self.repo.init()
+        fast, _, _ = eng_lib.detect_commands(self.tmp)
+        cmd = next(c["run"] for c in fast if c["name"] == "gofmt")
+        res = subprocess.run(["/bin/sh", "-c", cmd], cwd=self.tmp, capture_output=True, text=True,
+                             env={**os.environ, "PATH": "/nonexistent"})
+        self.assertNotEqual(res.returncode, 0)
+
+    def test_provenance_without_dependencies_still_reports(self):
+        self.repo.write("a.txt", "x\n")
+        self.repo.init()
+        statement = {"_type": "https://in-toto.io/Statement/v1", "predicateType": "https://slsa.dev/provenance/v1",
+                     "subject": [{"name": "a.txt", "digest": {"sha256": eng_lib.sha256_file(self.tmp / "a.txt")}}],
+                     "predicate": {"buildDefinition": {"resolvedDependencies": []}}}
+        (self.tmp / "s.json").write_text(json.dumps(statement))
+        res = eng(self.tmp, "provenance", "verify", "s.json", "a.txt")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_mutant_that_does_not_build_is_invalid_not_killed(self):
+        self.repo.write("calc.py", "def f(x):\n    return x + 1\n")
+        self.repo.init()
+        res = eng(self.tmp, "mutate", "calc.py", "--test", "true", "--build", "false", "--json")
+        data = json.loads(res.stdout)
+        self.assertEqual((data["killed"], data["survived"]), (0, 0))
+        self.assertEqual(data["invalid"], data["mutants"])
+        self.assertIsNone(data["score"])
+
+
 class FreshEvidenceTests(EngTestCase):
     """`eng evidence fresh`: has the current working state been through the gate?"""
 
@@ -1178,7 +1250,7 @@ class PresetTests(unittest.TestCase):
 
     def test_go_adds_vet_and_gofmt(self):
         self.write("go.mod", "module x\n")
-        self.assertEqual(self.runs(), ['test -z "$(gofmt -l .)"', "go vet ./...", "go test ./..."])
+        self.assertEqual(self.runs(), ['out=$(gofmt -l .) && test -z "$out"', "go vet ./...", "go test ./..."])
 
     def test_gradle_wrapper_runs_check(self):
         self.write("build.gradle.kts")

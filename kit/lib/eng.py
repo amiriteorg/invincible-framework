@@ -589,7 +589,7 @@ def detect_commands(root):
         full = full or list(swift)
     if (root / "go.mod").exists():
         go = [
-            {"name": "gofmt", "run": 'test -z "$(gofmt -l .)"', "timeout": 300},
+            {"name": "gofmt", "run": 'out=$(gofmt -l .) && test -z "$out"', "timeout": 300},
             {"name": "go-vet", "run": "go vet ./...", "timeout": 900},
             {"name": "go-test", "run": "go test ./...", "timeout": 900},
         ]
@@ -1595,11 +1595,17 @@ def git_snapshot(root):
     if not info.get("present"):
         return info
     diff = git(root, "diff", "HEAD", timeout=60)
+    status = git(root, "status", "--porcelain", "-z", "--untracked-files=no", timeout=60)
     untracked = git(root, "ls-files", "--others", "--exclude-standard", "-z")
     untracked_files = [f for f in untracked.out.split("\0") if f] if untracked.ok else []
     untracked_files = [f for f in untracked_files if not f.startswith(KIT_RUNTIME_PREFIXES)]
     info["diff_sha256"] = sha256_bytes(diff.out.encode("utf-8", errors="replace"))
-    info["changed"] = bool(diff.out.strip()) or bool(untracked_files)
+    # A git command that failed is not evidence of a clean tree (an external diff tool exiting 128
+    # printed nothing): unknown counts as changed. Dirtiness comes from machine-readable status.
+    info["changed"] = (not (diff.ok and status.ok and untracked.ok)) or bool(status.out.strip()) \
+        or bool(diff.out.strip()) or bool(untracked_files)
+    if not (diff.ok and status.ok and untracked.ok):
+        info["snapshot_error"] = True
     info["untracked_count"] = len(untracked_files)
     info["untracked_sha256"] = hash_obj(sorted(untracked_files))
     # Names alone miss an edit to a new file; hash contents too (additive field, absent in old records).
@@ -1621,17 +1627,20 @@ def content_sha256(root, untracked_files):
     changed = git(root, "diff", "--name-only", "-z")
     if not (listed.ok and changed.ok):
         return None
+    # Identity per file: git mode + blob id of the raw bytes (no clean/eol filters), so a mode change
+    # or a CRLF rewrite of verified bytes is a different state (review of WCKDai/polycore#65).
     blobs = {}
     for item in listed.out.split("\0"):
         if "\t" in item:
             meta, path = item.split("\t", 1)
-            blobs[path] = meta.split()[1]
+            mode, sha = meta.split()[0], meta.split()[1]
+            blobs[path] = f"{mode}:{sha}"
     to_hash = []
     for path in [p for p in changed.out.split("\0") if p] + list(untracked_files):
         full = Path(root) / path
         if full.is_symlink():
             target = os.readlink(full).encode()
-            blobs[path] = hashlib.sha1(b"blob %d\0" % len(target) + target).hexdigest()
+            blobs[path] = "120000:" + hashlib.sha1(b"blob %d\0" % len(target) + target).hexdigest()
         elif full.is_file():
             if "\n" in path:
                 return None
@@ -1639,12 +1648,14 @@ def content_sha256(root, untracked_files):
         else:
             blobs.pop(path, None)
     if to_hash:
-        res = sh(["git", "-C", str(root), "hash-object", "--stdin-paths"], timeout=120,
+        res = sh(["git", "-C", str(root), "hash-object", "--no-filters", "--stdin-paths"], timeout=120,
                  env={"GIT_OPTIONAL_LOCKS": "0"}, input_text="\n".join(to_hash) + "\n")
         ids = res.out.split()
         if not res.ok or len(ids) != len(to_hash):
             return None
-        blobs.update(zip(to_hash, ids))
+        for path, blob_id in zip(to_hash, ids):
+            mode = "100755" if os.access(Path(root) / path, os.X_OK) else "100644"
+            blobs[path] = f"{mode}:{blob_id}"
     return hash_obj(sorted(blobs.items()))
 
 
@@ -1726,8 +1737,12 @@ def evidence_for_state(root, snapshot):
     """The newest intact record whose final git state equals `snapshot`, whatever its verdict."""
     for record in evidence_records(root):
         state = record.get("git") or {}
-        if state.get("content_sha256") and state.get("content_sha256") == snapshot.get("content_sha256"):
-            return record
+        if state.get("content_sha256") and snapshot.get("content_sha256"):
+            # Both have the content identity (mode + raw bytes): it alone decides. The older keys
+            # below ignore file modes, so they only judge records written before it existed.
+            if state["content_sha256"] == snapshot["content_sha256"]:
+                return record
+            continue
         if all(state.get(k) == snapshot.get(k) for k in STATE_KEYS if k != "untracked_content_sha256") \
                 and state.get("untracked_content_sha256") in (None, snapshot.get("untracked_content_sha256")) \
                 and "untracked_content_sha256" in state:
@@ -1966,6 +1981,12 @@ def cmd_evidence(args):
                   "(--profile full for shared interfaces, security, persistence, CI or releases) and report "
                   "its result, pass or fail, before finishing.")
         if args.hook:
+            if not any(_writable(Path(root) / d) for d in (EVIDENCE_DIR, EVIDENCE_FALLBACK)):
+                # verify cannot record anything here (full disk, read-only checkout): blocking again
+                # would loop until a person interrupts. Let the agent finish, and say why.
+                print("eng evidence: stale, and evidence cannot be written here (disk full or read-only). "
+                      "Not blocking: report the work as unverified.", file=sys.stderr)
+                return 0
             print(reason, file=sys.stderr)
             return 2
         print(f"eng evidence: stale — {reason}")
@@ -2181,6 +2202,7 @@ def cmd_artifact(args):
 
 
 def release_check_data(root, args):
+    release_cfg = ((load_config(root)[0] or {}).get("release") or {})
     checks = []
     def check(name, ok, detail):
         checks.append({"name": name, "ok": bool(ok), "detail": detail})
@@ -2233,16 +2255,18 @@ def release_check_data(root, args):
             performance = perf_compare(args.performance_baseline, args.performance_current, args.max_regression)
             checks.append({"name": "performance comparison", "ok": performance["verdict"] == "pass",
                            "detail": f"{len(performance['metrics'])} metric(s), max regression {args.max_regression}%"})
-    elif args.require_performance:
+    elif args.require_performance or release_cfg.get("require_performance"):
+        # engineering.json `release.require_performance: true` is the repository's policy; a caller
+        # that omits the measurements cannot skip it (review of WCKDai/polycore#65).
         checks.append({"name": "performance comparison", "ok": False,
-                       "detail": "required but no baseline/current supplied"})
+                       "detail": "required (flag or engineering.json release.require_performance) but no baseline/current supplied"})
 
     for label, value in (("sbom", args.sbom), ("signature", args.signature), ("provenance", args.provenance)):
         if value:
             p = Path(value)
             checks.append({"name": label, "ok": p.is_file() and p.stat().st_size > 0,
                            "detail": f"{value} sha256:{(sha256_file(p) or '')[:16]}" if p.exists() else f"{value} missing"})
-    if not any(c["name"] == "sbom" for c in checks) and args.require_sbom:
+    if not any(c["name"] == "sbom" for c in checks) and (args.require_sbom or release_cfg.get("require_sbom")):
         checks.append({"name": "sbom", "ok": False, "detail": "required but no --sbom supplied"})
 
     verdict = "pass" if checks and all(c["ok"] for c in checks) else "fail"
@@ -2422,7 +2446,8 @@ def cmd_provenance(args):
         print(f"eng provenance: {f}")
     if failures:
         return 1
-    commit = statement["predicate"]["buildDefinition"]["resolvedDependencies"][0]["digest"].get("gitCommit", "?")
+    deps = ((statement.get("predicate") or {}).get("buildDefinition") or {}).get("resolvedDependencies") or [{}]
+    commit = str(((deps[0] or {}).get("digest") or {}).get("gitCommit", "?"))
     print(f"eng provenance: ok — {len(args.artifacts)} artifact(s) match; built from commit {commit[:12]}. "
           "Digests checked; the statement's signature is not (verify it with cosign).")
     return 0
@@ -2768,26 +2793,37 @@ def cmd_mutate(args):
             print(f"eng mutate: the tests fail on the unmodified code (baseline exit {base.code}); fix them first")
             print(tail(base.out + base.err, 15, 2000))
             return 2
-        killed, survivors = 0, []
+        killed, survivors, invalid = 0, [], []
         for i in range(min(len(sites), args.limit)):
             text, (line, desc) = mutant(i)
             (scratch / relpath).write_text(text, encoding="utf-8")
+            if args.build:
+                # A mutant that does not build was never tested: invalid, not killed.
+                built = sh(args.build, cwd=scratch, timeout=args.timeout, shell=True)
+                if not built.ok:
+                    invalid.append({"line": line, "mutation": desc})
+                    continue
             res = sh(args.test, cwd=scratch, timeout=args.timeout, shell=True)
             if res.ok:
                 survivors.append({"line": line, "mutation": desc})
+            elif res.timed_out:
+                invalid.append({"line": line, "mutation": desc, "reason": "timeout"})
             else:
                 killed += 1
         (scratch / relpath).write_text(source, encoding="utf-8")
     finally:
         shutil.rmtree(scratch, ignore_errors=True)
     tried = min(len(sites), args.limit)
+    scored = killed + len(survivors)
     data = {"schema": "eng-mutate/v1", "file": relpath, "mutants": tried, "available": len(sites),
             "killed": killed, "survived": len(survivors), "survivors": survivors,
-            "score": round(killed / tried, 3) if tried else None}
+            "invalid": len(invalid), "invalid_mutants": invalid,
+            "score": round(killed / scored, 3) if scored else None}
     if args.json:
         print(json.dumps(data, indent=2, sort_keys=True))
     else:
-        print(f"eng mutate: {relpath}: {killed}/{tried} mutants killed"
+        print(f"eng mutate: {relpath}: {killed}/{scored} mutants killed"
+              + (f", {len(invalid)} invalid (did not build or timed out; not counted)" if invalid else "")
               + (f" ({len(sites) - tried} not tried; raise --limit)" if len(sites) > tried else ""))
         for m in survivors:
             print(f"  survived  line {m['line']:<5} {m['mutation']}")
@@ -2937,8 +2973,12 @@ MAP_AUX = re.compile(r"(^|/)(tests?|spec|fixtures?|evals?|examples?|vendor|third
 
 def rust_crates(root, files):
     """{file: (crate, {crates it may use})} for Rust files, from the nearest Cargo.toml with a [package].
-    A file outside any package is absent (no restriction applies to it)."""
-    import tomllib
+    A file outside any package is absent (no restriction applies to it). Without tomllib (Python
+    before 3.11) there are no crate boundaries, and impact analysis carries on without them."""
+    try:
+        import tomllib
+    except ImportError:
+        return {}
     manifests, out = {}, {}
 
     def manifest_for(directory):
@@ -3172,7 +3212,10 @@ def check_one_file(root, relpath, configured):
             json.loads(path.read_text(encoding="utf-8"))
             return True, ""
         if suffix == ".toml":
-            import tomllib
+            try:
+                import tomllib
+            except ImportError:
+                return True, "tomllib unavailable (Python < 3.11); TOML syntax not checked"
             tomllib.loads(path.read_text(encoding="utf-8"))
             return True, ""
     except (SyntaxError, ValueError, UnicodeDecodeError) as exc:
@@ -3940,6 +3983,8 @@ def main(argv=None):
     p = sub.add_parser("mutate", help="mutation testing (Python, JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++): do the tests notice wrong code?")
     p.add_argument("file")
     p.add_argument("--test", required=True, help="command that runs the tests (exit 0 = pass)")
+    p.add_argument("--build", default=None,
+                   help="build command run first for each mutant; one that fails to build is invalid, not killed")
     p.add_argument("--limit", type=int, default=60, help="most mutants to try (default 60)")
     p.add_argument("--timeout", type=float, default=300, help="seconds per test run (default 300)")
     p.add_argument("--json", action="store_true")
