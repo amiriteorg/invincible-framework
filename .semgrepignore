@@ -1,0 +1,2 @@
+# Deliberately vulnerable control fixtures; the kit tests exercise them. Never installed.
+kit/evals/

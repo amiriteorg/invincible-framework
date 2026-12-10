@@ -1,0 +1,14 @@
+{
+  "detector": {
+    "ignoreRules": [],
+    "ignoreFiles": [],
+    "ignoreValues": [
+      {
+        "rule": "overused-font",
+        "value": "geist",
+        "createdAt": "2026-12-10T00:29:22.178Z",
+        "reason": "Brand font of invincible.sh (same woff2 file); the user asked this site to match invincible.sh's identity"
+      }
+    ]
+  }
+}

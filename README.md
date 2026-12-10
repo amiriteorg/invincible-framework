@@ -1,5 +1,33 @@
-<img src="assets/icon.svg" width="64" height="64" alt="">
+<img src="web/assets/apple-touch-icon.png" width="48" height="48" alt="">
 
-# Invincible-framework
+# Invincible
 
-Created in [T3 Code](https://t3.codes).
+The engineering standard and control kit for coding agents, published at **https://invincible.run**.
+
+```sh
+curl -fsSL https://invincible.run/install | sh                                  # into the current repo
+curl -fsSL https://invincible.run/install | sh -s -- --hooks --ci \
+  --agents claude,codex,gemini,goose,agy,opencode --stop-gate                    # wire every agent
+```
+
+It installs into `.agents/`: the standard every agent follows (`STANDARD.md`), the `eng` CLI
+(detect, impact, verify, security, guard, worktree, evidence, apple, audit-workflows,
+release-check, check-file), 17 task skills (including Apple, Android, web and backend), guard and stop-gate hooks for Claude Code, Codex, Gemini CLI and
+Goose (Antigravity and OpenCode read it natively), and a pinned CI workflow. Python 3.11+ and git
+are the only runtime. Other harnesses implement [`kit/references/harness-contract.md`](kit/references/harness-contract.md).
+
+Invincible combines the CREED `eng` kit (1.1.1) with the agentic engineering standard; see
+[`kit/CHANGELOG.md`](kit/CHANGELOG.md). What it does not verify is listed in
+[`kit/docs/GAPS.md`](kit/docs/GAPS.md).
+
+## Working on this repository
+
+```sh
+npm test         # kit tests + control evals + site build + offline installer tests
+npm run dev      # build, then serve locally with wrangler
+npm run deploy   # build, test the installer, deploy to invincible.run (production)
+```
+
+`kit/` is the source of truth; `site/` is generated. Agents: read [`AGENTS.md`](AGENTS.md).
+
+The Geist font is under the SIL Open Font License (`web/assets/fonts/OFL.txt`).

@@ -1,0 +1,7 @@
+site/
+.wrangler/
+node_modules/
+.DS_Store
+.agents/evidence/
+.worktrees/
+__pycache__/
