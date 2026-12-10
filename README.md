@@ -12,7 +12,7 @@ curl -fsSL https://invincible.run/install | sh -s -- --minimal  # the kit alone
 It installs into `.agents/`: the standard every agent follows (`STANDARD.md`), the `eng` CLI
 (detect, impact, verify, security, guard, worktree, evidence, apple, audit-workflows,
 release-check, check-file), 17 task skills (including Apple, Android, web and backend), guard and stop-gate hooks for Claude Code, Codex, Gemini CLI and
-Goose (Antigravity and OpenCode read it natively), and a pinned CI workflow. Python 3.11+ and git
+Goose, permission rules for OpenCode (Antigravity reads it natively), and a pinned CI workflow. Python 3.11+ and git
 are the only runtime. Other harnesses implement [`kit/references/harness-contract.md`](kit/references/harness-contract.md).
 
 To set up a repository through an agent, give it: *Install Invincible in this repository: run

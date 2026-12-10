@@ -59,9 +59,10 @@ not a proof of correctness or security.
     are proven for Claude Code only (guard, edit check and stop gate, 2026-12-10); Codex and Gemini CLI
     live runs are pending an account model/auth, and Codex ignores project hooks until the project is
     trusted (Gemini CLI restricts untrusted folders; whether it skips hooks there is unverified). Codex runs project hooks only after the user trusts them; inside its
-    read-only-`.agents/` sandbox, evidence goes to `.eng-evidence/` (verified with `codex sandbox`). OpenCode has no guard plugin: its v2 docs show a
-    `tool.hook("execute.before")` that can inspect input but document no way to block a call, and its
-    `permission.hook("evaluate")` deny is not documented to cover tool calls (checked 2026-12-10); Goose's instruction-file support is unverified. The guard matches command text
+    read-only-`.agents/` sandbox, evidence goes to `.eng-evidence/` (verified with `codex sandbox`). OpenCode is guarded by declarative
+    `permissions` rules, not a plugin: they were proven live in OpenCode 2.4.5 (deny `git add -A`, deny
+    `--no-verify`, and an explicit `git add` still allowed, 2026-12-10). They are coarser than
+    `guard.py` (see `references/harness-contract.md`). Goose's instruction-file support is unverified. The guard matches command text
     heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.
 13. **The kit's own CI has not run on GitHub.** The gate in this document ran locally (macOS).
 14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
@@ -87,7 +88,7 @@ not a proof of correctness or security.
 ## Next improvements
 
 1. **Live harness tests.** Fire each agent's hooks inside the real CLI on a scratch repository, in CI.
-2. **OpenCode guard plugin** once its v2 plugin API is confirmed.
+2. **OpenCode edit check and stop gate.** OpenCode 2.x exposes no blocking hook for these yet.
 3. **Exercise signed provenance** in a real tagged release of a repository using `ci/release-attest.yml`.
 4. **Tree-sitter or SCIP indexing** for exact references in `eng impact` and `eng map`.
 5. **More real-bug eval tasks**, including multi-file bugs from larger repositories.

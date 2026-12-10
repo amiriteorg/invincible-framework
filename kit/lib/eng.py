@@ -3049,9 +3049,72 @@ HARNESS_HOOKS = {
 # Harnesses that read AGENTS.md and .agents/skills natively and expose no hook API the kit can use.
 NATIVE_HARNESSES = {
     "agy": "Antigravity reads AGENTS.md and .agents/skills natively; no pre-tool hook to install",
-    "opencode": "OpenCode reads AGENTS.md and .opencode/skills (linked to .agents/skills); no guard plugin yet",
 }
-KNOWN_HARNESSES = tuple(HARNESS_HOOKS) + tuple(NATIVE_HARNESSES)
+
+
+def _positions(prefix, flags):
+    """Glob patterns matching `prefix FLAG` with FLAG anywhere among the arguments."""
+    out = []
+    for flag in flags:
+        out += [f"{prefix} {flag}", f"{prefix} {flag} *", f"{prefix} * {flag}", f"{prefix} * {flag} *"]
+    return out
+
+
+def opencode_rules():
+    """The guard's rules as OpenCode 2.x permission rules: {action, resource glob, effect}.
+
+    Checked live against OpenCode 2.4.5: the shell tool is `shell`, file writes are gated as `edit`,
+    compound commands are matched per command, `*` matches any text, and the last matching rule
+    wins. Globs are coarser than guard.py: combined short flags (`-an`) and `git -C dir ...` are
+    not matched."""
+    rules = []
+    deny = _positions("git add", ["-A", "--all", "-u", "--update", ".", ":/"])
+    for sub in ("commit", "push", "merge", "am", "rebase"):
+        deny.append(f"git {sub} *--no-verify*")
+    deny += _positions("git commit", ["-n"])
+    ask = ["git stash"] + [f"git stash {a}*" for a in ("push", "save", "drop", "clear", "-")]
+    ask += ["git reset *--hard*"]
+    ask += _positions("git clean", ["-f", "-fd", "-df", "-fdx", "-dfx", "-xdf", "-fx", "-xf", "--force"])
+    ask += _positions("git checkout", [".", ":/"]) + _positions("git restore", [".", ":/"])
+    ask += _positions("git push", ["-f", "--force", "--mirror"]) + ["git push *--force-with-lease*"]
+    rules += [{"action": "shell", "resource": r, "effect": "deny"} for r in deny]
+    rules += [{"action": "shell", "resource": r, "effect": "ask"} for r in ask]
+    rules += [{"action": "edit", "resource": r, "effect": "deny"} for r in ("*.agents/evidence/*", "*.eng-evidence/*")]
+    rules.append({"action": "edit", "resource": "*.agents/engineering.json", "effect": "ask"})
+    return rules
+
+
+def install_opencode_permissions(root):
+    """Append the guard's rules to .opencode/opencode.json `permissions`, last so they win.
+
+    Re-running moves them back to the end and never duplicates them. Returns (ok, message)."""
+    path = Path(root) / ".opencode" / "opencode.json"
+    if (Path(root) / ".opencode" / "opencode.jsonc").exists():
+        return False, ".opencode/opencode.jsonc exists; not editing a JSONC file (add the rules from references/harness-contract.md by hand)"
+    settings = {}
+    if path.exists():
+        try:
+            settings = json.loads(path.read_text(encoding="utf-8"))
+        except ValueError:
+            return False, f"{rel(root, path)} is not valid JSON; not changing it"
+        if not isinstance(settings, dict):
+            return False, f"{rel(root, path)} is not a JSON object; not changing it"
+    current = settings.get("permissions", [])
+    if not isinstance(current, list):
+        return False, f"{rel(root, path)} has a non-list `permissions`; not changing it"
+    ours = opencode_rules()
+    kept = [r for r in current if r not in ours]
+    updated = kept + ours
+    if updated == current:
+        return True, f"{rel(root, path)} already has the Invincible rules"
+    settings.setdefault("$schema", "https://opencode.ai/config.json")
+    settings["permissions"] = updated
+    path.parent.mkdir(parents=True, exist_ok=True)
+    atomic_write(path, json.dumps(settings, indent=2) + "\n")
+    return True, f"{rel(root, path)}: {len(ours)} guard rules (OpenCode permissions, last match wins)"
+
+
+KNOWN_HARNESSES = tuple(HARNESS_HOOKS) + tuple(NATIVE_HARNESSES) + ("opencode",)
 GUARD_MARKERS = ("agent-hooks/guard.py", "agent-hooks/claude-guard.py")
 STOP_MARKER = "evidence fresh --hook"
 
@@ -3242,6 +3305,11 @@ def cmd_init(args):
         if harness in NATIVE_HARNESSES:
             print(f"eng init: {NATIVE_HARNESSES[harness]}")
             continue
+        if harness == "opencode":
+            ok, message = install_opencode_permissions(root)
+            print(f"eng init: {message}", file=sys.stdout if ok else sys.stderr)
+            failed = failed or not ok
+            continue
         ok, message = install_harness_hooks(root, harness, stop_gate=getattr(args, "stop_gate", False))
         print(f"eng init: {message}", file=sys.stdout if ok else sys.stderr)
         failed = failed or not ok
@@ -3309,7 +3377,7 @@ def main(argv=None):
     p.add_argument("--ci", action="store_true", help="install the CI workflow template")
     p.add_argument("--agents", action="append", metavar="AGENT[,AGENT]",
                    help="integrate these agents: claude, codex, gemini, goose (guard hooks, instruction files), "
-                        "agy, opencode (native; nothing to install), or auto (those installed or configured)")
+                        "opencode (permission rules), agy (native; nothing to install), or auto (those installed or configured)")
     p.add_argument("--guard", action="append", metavar="AGENT[,AGENT]", help="same as --agents")
     p.add_argument("--stop-gate", action="store_true",
                    help="with --guard: block the agent from finishing until evidence covers its changes")

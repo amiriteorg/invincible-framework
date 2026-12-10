@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.12.0 — 2026-12-10
+
+- **OpenCode guard.** `--agents opencode` writes the guard's rules (deny `git add -A`, `--no-verify` and
+  edits to evidence; ask before stash, hard reset, clean, discarding changes, force push and edits to
+  `engineering.json`) as `permissions` in `.opencode/opencode.json`. Existing rules are kept, and the
+  kit's rules always go last, because OpenCode applies the last rule that matches. Checked live in
+  OpenCode 2.4.5: `git add -A .`, `echo hi && git add -A .` and `git commit --no-verify` were denied,
+  and `git add Makefile` ran. A test checks that the rules and `guard.py` decide the same way on 27
+  commands and paths. A `.opencode/opencode.jsonc` is never edited.
+
 ## 1.11.0 — 2026-12-10
 
 - **Design resources.** `skills/ui-ux/references/resources.md` lists icons, fonts, motion, effects and

@@ -200,7 +200,7 @@ so an agent cannot finish with changes no verification covers. After each edit, 
 | Gemini CLI | `context.fileName` | native (`.agents/skills`) | `BeforeTool` | `AfterTool` | `AfterAgent` |
 | Goose | — | — | plugin `PreToolUse` | — | `Stop` |
 | Antigravity (`agy`) | native | native | — | — | — |
-| OpenCode | native | `.opencode/skills` link | — | — | — |
+| OpenCode | native | `.opencode/skills` link | `permissions` rules in `.opencode/opencode.json` | — | — |
 
 Any other harness (invincible-agent included) implements `references/harness-contract.md`: read
 `AGENTS.md`, load skills by description, pipe tool calls to `guard.py --harness generic` (exit 2

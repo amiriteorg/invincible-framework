@@ -62,8 +62,21 @@ describe a skipped, blocked or failed check as passing.
 | Gemini CLI | `context.fileName` | native | `BeforeTool` | `AfterTool` | `AfterAgent` |
 | Goose | native `AGENTS.md` support not verified | — | `PreToolUse` (plugin hooks) | — | `Stop` |
 | Antigravity (`agy`) | native | native | no hook API found | — | — |
-| OpenCode | native | `.opencode/skills` link | not yet (plugin API unverified) | — | — |
+| OpenCode | native | `.opencode/skills` link | `permissions` rules (`.opencode/opencode.json`) | — | — |
 | invincible-agent | implement §1–5 | implement §2 | implement §3 | implement §3b | implement §4 |
+
+OpenCode 2.x has no plugin hook that can block a tool call, so `eng init --agents opencode` writes the
+guard's rules as declarative `permissions` (`{action, resource, effect}`). A live check against
+OpenCode 2.4.5 on 2026-12-10 found:
+- the shell tool's action is `shell`, and file writes are gated as `edit`;
+- each command in a compound line is checked on its own (`echo hi && git add -A .` was denied);
+- `*` matches any text;
+- the last matching rule wins.
+
+The installer therefore puts the rules last and moves them back there on every rerun. Glob rules are
+coarser than `guard.py`: they miss combined short flags (`-an`), `git -C dir ...` and shell writes
+into the evidence directory. `tests/test_eng.py` checks that the rules and `guard.py` decide the same
+way for the commands both cover.
 
 Live checks (2026-12-10): in real Claude Code sessions run with permissions bypassed, the guard denied
 `git add -A`, the post-edit hook reported a syntax error, and the stop gate sent the agent back to

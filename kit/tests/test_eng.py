@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -1102,10 +1103,61 @@ class HarnessHookTests(EngTestCase):
         self.assertEqual(settings["theme"], "x")
 
     def test_native_agents_need_nothing_installed(self):
-        res = self.install("--agents", "agy,opencode")
+        res = self.install("--agents", "agy")
         self.assertIn("Antigravity reads AGENTS.md", res.stdout)
         self.assertFalse((self.tmp / ".gemini").exists())
         self.assertTrue((self.tmp / ".agents" / "skills" / "apple-platforms" / "SKILL.md").exists())
+
+    def test_opencode_rules_go_last_once_and_keep_user_rules(self):
+        mine = {"action": "shell", "resource": "npm *", "effect": "allow"}
+        allow_all = {"action": "shell", "resource": "*", "effect": "allow"}
+        self.repo.write(".opencode/opencode.json", json.dumps({"theme": "x", "permissions": [mine]}))
+        self.install("--agents", "opencode")
+        cfg = self.config(".opencode/opencode.json")
+        ours = eng_lib.opencode_rules()
+        self.assertEqual(cfg["theme"], "x")
+        self.assertEqual(cfg["permissions"], [mine] + ours)
+        # A later allow-all would win (last match wins), so a rerun moves the rules back to the end.
+        cfg["permissions"].append(allow_all)
+        (self.tmp / ".opencode" / "opencode.json").write_text(json.dumps(cfg))
+        res = self.install("--agents", "opencode")
+        self.assertEqual(self.config(".opencode/opencode.json")["permissions"], [mine, allow_all] + ours)
+        res = self.install("--agents", "opencode")
+        self.assertIn("already has the Invincible rules", res.stdout)
+
+    def test_opencode_jsonc_is_not_edited(self):
+        self.repo.write(".opencode/opencode.jsonc", "{ // mine\n}\n")
+        res = self.install("--agents", "opencode", ok=False)
+        self.assertNotEqual(res.returncode, 0)
+        self.assertIn("opencode.jsonc", res.stderr)
+        self.assertFalse((self.tmp / ".opencode" / "opencode.json").exists())
+
+    def test_opencode_rules_agree_with_the_guard(self):
+        """Evaluate the rules the way OpenCode 2.4.5 did live (`*` = any text, last match wins)."""
+        sys.path.insert(0, str(KIT / "agent-hooks"))
+        import guard
+
+        def opencode(action, resource):
+            effect = None
+            for rule in eng_lib.opencode_rules():
+                pattern = re.escape(rule["resource"]).replace(r"\*", ".*")
+                if rule["action"] == action and re.fullmatch(pattern, resource, re.S):
+                    effect = rule["effect"]
+            return effect
+
+        commands = ["git add -A", "git add -A .", "git add .", "git add --all", "git add src -u",
+                    "git commit -m x --no-verify", "git commit -n -m x", "git push --no-verify origin main",
+                    "git stash", "git stash push -m x", "git reset --hard HEAD~1", "git clean -fd",
+                    "git checkout .", "git restore .", "git push --force origin x", "git push -f",
+                    "git push --force-with-lease origin x",
+                    "git add a.txt", "git add .gitignore", "git stash list", "git commit -m 'note -n'",
+                    "git push origin main", "git push --follow-tags", "git reset --soft HEAD~1",
+                    "git clean -n", "git checkout main", "git restore src/a.py"]
+        for command in commands:
+            self.assertEqual(opencode("shell", command), guard.check_bash(command)[0], command)
+        for path in (".agents/evidence/x.json", "/r/.agents/evidence/a/b.json", "/r/.eng-evidence/x",
+                     ".agents/engineering.json", "src/a.py", ".agents/evidence.md"):
+            self.assertEqual(opencode("edit", path), guard.check_write(path)[0], path)
 
     def test_written_post_edit_commands_report_syntax_errors(self):
         self.install("--agents", "claude,gemini")
