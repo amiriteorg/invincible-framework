@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.7.0 — 2026-12-10
+
+- **Mutation testing.** `eng mutate <file.py> --test "<command>"` (after mutmut and Stryker) flips
+  comparisons, arithmetic, `and`/`or`, booleans and `not`, and shifts integers by one, runs the tests
+  on each mutant in a scratch copy, and lists the survivors: behavior no test pins down. Python only
+  (stdlib `ast`); the baseline must pass first; equivalent mutants are possible and reported as
+  survivors. `regression-guardian` uses it to show a new test constrains the fix.
+
 ## 1.6.0 — 2026-12-10
 
 - **Signed provenance in CI.** `ci/release-attest.yml`: on a version tag, full gate, build (fails until

@@ -2145,6 +2145,123 @@ def cmd_worktree(args):
     return 2
 
 
+# ----------------------------------------------------------------------------- mutate
+
+# Mutation testing (after mutmut and Stryker): change the code in small, plausible ways and check
+# that the tests fail. A surviving mutant is behavior no test pins down. Python, stdlib `ast` only;
+# every mutant runs in a scratch copy, so the working tree is never touched.
+_CMP_SWAP = {"Lt": "LtE", "LtE": "Lt", "Gt": "GtE", "GtE": "Gt", "Eq": "NotEq", "NotEq": "Eq",
+             "Is": "IsNot", "IsNot": "Is", "In": "NotIn", "NotIn": "In"}
+_BIN_SWAP = {"Add": "Sub", "Sub": "Add", "Mult": "Div", "Div": "Mult", "FloorDiv": "Mult", "Mod": "Mult"}
+
+
+def mutation_sites(tree):
+    """[(node, kind, description)] in source order."""
+    import ast
+    sites = []
+    for node in ast.walk(tree):
+        if isinstance(node, ast.Compare):
+            for i, op in enumerate(node.ops):
+                name = type(op).__name__
+                if name in _CMP_SWAP:
+                    sites.append((node, ("cmp", i), f"{name} -> {_CMP_SWAP[name]}"))
+        elif isinstance(node, ast.BinOp) and type(node.op).__name__ in _BIN_SWAP:
+            name = type(node.op).__name__
+            sites.append((node, ("bin",), f"{name} -> {_BIN_SWAP[name]}"))
+        elif isinstance(node, ast.BoolOp):
+            sites.append((node, ("bool",), "and <-> or"))
+        elif isinstance(node, ast.UnaryOp) and isinstance(node.op, ast.Not):
+            sites.append((node, ("not",), "drop not"))
+        elif isinstance(node, ast.Constant) and isinstance(node.value, bool):
+            sites.append((node, ("const",), f"{node.value} -> {not node.value}"))
+        elif isinstance(node, ast.Constant) and type(node.value) is int:
+            sites.append((node, ("int",), f"{node.value} -> {node.value + 1}"))
+    return sorted(sites, key=lambda s: (getattr(s[0], "lineno", 0), getattr(s[0], "col_offset", 0), s[2]))
+
+
+def mutated_source(text, index):
+    """Source with the index-th mutation applied, plus (line, description)."""
+    import ast
+    tree = ast.parse(text)
+    node, kind, desc = mutation_sites(tree)[index]
+    if kind[0] == "cmp":
+        node.ops[kind[1]] = getattr(ast, _CMP_SWAP[type(node.ops[kind[1]]).__name__])()
+    elif kind[0] == "bin":
+        node.op = getattr(ast, _BIN_SWAP[type(node.op).__name__])()
+    elif kind[0] == "bool":
+        node.op = ast.Or() if isinstance(node.op, ast.And) else ast.And()
+    elif kind[0] == "const":
+        node.value = not node.value
+    elif kind[0] == "int":
+        node.value = node.value + 1
+    if kind[0] == "not":  # `not x` becomes `x`, replaced through its parent
+        class Drop(ast.NodeTransformer):
+            def visit_UnaryOp(self, n):
+                self.generic_visit(n)
+                return n.operand if n is node else n
+        tree = Drop().visit(tree)
+    return ast.unparse(ast.fix_missing_locations(tree)) + "\n", (getattr(node, "lineno", 0), desc)
+
+
+def cmd_mutate(args):
+    import ast
+    root = Path(args.root).resolve()
+    target = (root / args.file).resolve()
+    try:
+        relpath = target.relative_to(root).as_posix()
+    except ValueError:
+        print("eng mutate: the file must be inside the repository", file=sys.stderr)
+        return 2
+    if target.suffix != ".py" or not target.is_file():
+        print("eng mutate: only existing Python files are supported", file=sys.stderr)
+        return 2
+    source = target.read_text(encoding="utf-8")
+    try:
+        sites = mutation_sites(ast.parse(source))
+    except SyntaxError as exc:
+        print(f"eng mutate: {relpath} does not parse: {exc}", file=sys.stderr)
+        return 2
+    scratch = Path(tempfile.mkdtemp(prefix="eng-mutate-"))
+    try:
+        for f in tracked_files(root, include_untracked=True):
+            src = root / f
+            if src.is_file():
+                dst = scratch / f
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+        base = sh(args.test, cwd=scratch, timeout=args.timeout, shell=True)
+        if not base.ok:
+            print(f"eng mutate: the tests fail on the unmodified code (baseline exit {base.code}); fix them first")
+            print(tail(base.out + base.err, 15, 2000))
+            return 2
+        killed, survivors = 0, []
+        for i in range(min(len(sites), args.limit)):
+            text, (line, desc) = mutated_source(source, i)
+            (scratch / relpath).write_text(text, encoding="utf-8")
+            res = sh(args.test, cwd=scratch, timeout=args.timeout, shell=True)
+            if res.ok:
+                survivors.append({"line": line, "mutation": desc})
+            else:
+                killed += 1
+        (scratch / relpath).write_text(source, encoding="utf-8")
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    tried = min(len(sites), args.limit)
+    data = {"schema": "eng-mutate/v1", "file": relpath, "mutants": tried, "available": len(sites),
+            "killed": killed, "survived": len(survivors), "survivors": survivors,
+            "score": round(killed / tried, 3) if tried else None}
+    if args.json:
+        print(json.dumps(data, indent=2, sort_keys=True))
+    else:
+        print(f"eng mutate: {relpath}: {killed}/{tried} mutants killed"
+              + (f" ({len(sites) - tried} not tried; raise --limit)" if len(sites) > tried else ""))
+        for m in survivors:
+            print(f"  survived  line {m['line']:<5} {m['mutation']}")
+        if survivors:
+            print("Each survivor is a change no test notices: add a test that fails on it, or explain why it is equivalent.")
+    return 1 if survivors else 0
+
+
 # ----------------------------------------------------------------------------- task
 
 # Spec-to-verification traceability (after GitHub spec-kit's specify → plan → tasks → converge):
@@ -3088,6 +3205,14 @@ def main(argv=None):
 
     p = sub.add_parser("audit-actions", help="require GitHub Actions pinned to commit SHAs")
     p.set_defaults(func=cmd_audit_actions)
+
+    p = sub.add_parser("mutate", help="mutation testing for a Python file: do the tests notice wrong code?")
+    p.add_argument("file")
+    p.add_argument("--test", required=True, help="command that runs the tests (exit 0 = pass)")
+    p.add_argument("--limit", type=int, default=60, help="most mutants to try (default 60)")
+    p.add_argument("--timeout", type=float, default=300, help="seconds per test run (default 300)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_mutate)
 
     p = sub.add_parser("task", help="check a task file's acceptance criteria and their checks")
     p.add_argument("action", choices=["check"])

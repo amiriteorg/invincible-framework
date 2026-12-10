@@ -545,6 +545,59 @@ class InitTests(EngTestCase):
         self.assertIn("aws-access-key", commit.stdout + commit.stderr)
 
 
+class MutateTests(EngTestCase):
+    """`eng mutate`: do the tests notice when the code is wrong?"""
+
+    # Every mutant here changes behavior (no equivalent mutants), so strong tests can kill them all.
+    CODE = "def is_adult(age):\n    return age >= 18\n\n\ndef total(a, b):\n    return a + b\n"
+    HEAD = "import unittest\n\nfrom calc import is_adult, total\n\n\nclass T(unittest.TestCase):\n    def test_it(self):\n"
+    WEAK = HEAD + "        self.assertTrue(is_adult(30))\n"
+    STRONG = HEAD + ("        self.assertTrue(is_adult(18))\n        self.assertFalse(is_adult(17))\n"
+                     "        self.assertEqual(total(2, 3), 5)\n")
+    TEST_CMD = f"{sys.executable} -m unittest discover -s tests -t ."
+
+    def setup_repo(self, test_body):
+        self.repo.write("calc.py", self.CODE)
+        self.repo.write("tests/__init__.py", "")
+        self.repo.write("tests/test_calc.py", test_body)
+        self.repo.init()
+
+    def mutate(self):
+        res = eng(self.tmp, "mutate", "calc.py", "--test", self.TEST_CMD, "--json")
+        return res.returncode, json.loads(res.stdout)
+
+    def test_weak_tests_leave_survivors(self):
+        self.setup_repo(self.WEAK)
+        code, data = self.mutate()
+        self.assertEqual(code, 1)
+        self.assertGreater(data["survived"], 0)
+        self.assertTrue(all("line" in m and "mutation" in m for m in data["survivors"]))
+
+    def test_strong_tests_kill_every_mutant_and_tree_is_untouched(self):
+        self.setup_repo(self.STRONG)
+        code, data = self.mutate()
+        self.assertEqual((code, data["survived"]), (0, 0), data)
+        self.assertEqual(data["killed"], 3)  # >= -> >, 18 -> 19, + -> -
+        self.assertEqual((self.tmp / "calc.py").read_text(), self.CODE)
+
+    def test_every_mutation_kind_produces_valid_changed_code(self):
+        import ast
+        src = "def f(a, b, c):\n    if not a and b == 2:\n        return a * 3\n    return c is None or True\n"
+        outputs = [eng_lib.mutated_source(src, i) for i in range(len(eng_lib.mutation_sites(ast.parse(src))))]
+        kinds = {desc for _, (_, desc) in outputs}
+        self.assertTrue({"drop not", "and <-> or", "Eq -> NotEq", "Mult -> Div", "Is -> IsNot",
+                         "True -> False", "2 -> 3"} <= kinds, kinds)
+        for text, _ in outputs:
+            ast.parse(text)
+            self.assertNotEqual(ast.dump(ast.parse(text)), ast.dump(ast.parse(src)))
+
+    def test_baseline_must_pass(self):
+        self.setup_repo(self.HEAD + "        self.assertTrue(False)\n")
+        res = eng(self.tmp, "mutate", "calc.py", "--test", self.TEST_CMD)
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("baseline", res.stdout + res.stderr)
+
+
 class TaskCheckTests(EngTestCase):
     """`eng task check`: every acceptance criterion names a check, and --run executes them."""
 

@@ -65,6 +65,7 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng worktree create/list/remove` | Isolated `.worktrees/<name>` with an owner record. |
 | `eng evidence verify/list/show` | Recompute hashes and check the evidence chain. |
 | `eng evidence fresh [--hook]` | Does a record (any verdict) cover the exact current tree? The stop gate. |
+| `eng mutate <file.py> --test <cmd>` | Mutation testing: change the code in small ways; survivors are behavior no test notices. |
 | `eng task check <TASK.md> [--run]` | Every acceptance criterion names a check; `--run` executes them. |
 | `eng map [--tokens N] [--focus F] [--base REF]` | Aider-style ranked repo map: files by PageRank over cross-file references, with signatures. |
 | `eng check-file <paths...>` | Fast syntax check of edited files; `file_checks` globs in `engineering.json` add commands. |
