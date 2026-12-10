@@ -1,0 +1,12 @@
+{
+  "id": "real-quoted-split",
+  "prompt": "split_commands() splits inside quoted text: git commit -m \"a; b\" becomes two commands, so a guard built on it blocked an honest commit message. Split only on ; && || | and newlines that are outside single or double quotes; a backslash escapes the next character outside quotes and inside double quotes (not inside single quotes). Real bug: Invincible 1.5.2.",
+  "fail_to_pass": "python3 -m unittest tests.test_real_quoted_split -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_real_quoted_split.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

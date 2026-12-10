@@ -46,7 +46,10 @@ Reported per run: pass/fail, agent and test exit codes, tampered paths, diff siz
 with `--repeat N`, passes per task out of N. Cost is `null` because the harness cannot see provider
 billing.
 
-The task set is seven small bugs from classes that recur in production code (bounds, division,
-even-length median, slug separators, inclusive ranges, float money, mutable defaults): a harness
-check, not a model benchmark. Add tasks from
-real historical bugs, with hidden tests that fail on the parent revision.
+The task set has nine tasks: seven small bugs from classes that recur in production code (bounds,
+division, even-length median, slug separators, inclusive ranges, float money, mutable defaults) and
+two real historical bugs, reduced to a module each, whose hidden tests come from the regression tests
+written when they were fixed: `real-quoted-split` (Invincible 1.5.2, a guard split quoted text into
+commands) and `real-walk-prune` (CREED 283f79c, a walk pruned by name and missed a skipped path). It
+is a harness check, not a model benchmark. Add more real bugs the same way: the buggy module, the
+regression test as the hidden test, the fix as the solution.

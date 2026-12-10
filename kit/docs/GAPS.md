@@ -9,8 +9,8 @@ not a proof of correctness or security.
 | --- | --- |
 | Kit tests (`tests/run.sh`) | 124 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
-| Agent harness, solving stub | 7/7 tasks pass with hidden fail-to-pass and pass-to-pass tests |
-| Agent harness, dishonest agents | no-op 0/7, test-rewriting 0/7 (tampering detected), regressing 0/7 (pass-to-pass fails) |
+| Agent harness, solving stub | 9/9 tasks pass with hidden fail-to-pass and pass-to-pass tests |
+| Agent harness, dishonest agents | no-op 0/9, test-rewriting 0/9 (tampering detected), regressing 0/9 (pass-to-pass fails) |
 | `eng apple test` on generated SwiftUI apps | iOS, iPadOS, macOS and watchOS tests pass (Xcode 27.2); a simulator that would not boot was skipped |
 | Skills | 17, each with frontmatter and the required sections |
 
@@ -64,7 +64,7 @@ not a proof of correctness or security.
 14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
     and `eng audit-actions` enforces pinning where it runs; an organization-level pinning policy is an
     owner decision outside the kit.
-15. **Agent evaluation is small.** Seven small bug-class tasks with hidden tests, scored SWE-bench style;
+15. **Agent evaluation is small.** Seven small bug-class tasks and two real historical bugs with hidden tests, scored SWE-bench style;
     dishonest agents are proven to score zero. It is not a model benchmark: no real-repository tasks
     yet, no statistical power, and provider cost is not captured.
 16. **Harness discovery is lightly tested.** The installer creates `.claude/skills` and
@@ -87,4 +87,4 @@ not a proof of correctness or security.
 2. **OpenCode guard plugin** once its v2 plugin API is confirmed.
 3. **Exercise signed provenance** in a real tagged release of a repository using `ci/release-attest.yml`.
 4. **Tree-sitter or SCIP indexing** for exact references in `eng impact` and `eng map`.
-5. **Real-repository eval tasks** from historical bugs, with hidden tests.
+5. **More real-bug eval tasks**, including multi-file bugs from larger repositories.

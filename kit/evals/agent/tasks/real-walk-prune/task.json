@@ -1,0 +1,12 @@
+{
+  "id": "real-walk-prune",
+  "prompt": "list_files() prunes directories by name only, so a skipped path such as .agents/evidence (a path, not a name) is walked anyway and old evidence is rescanned. Make list_files skip exactly what skipped() skips, for directories and files. Real bug: CREED 283f79c.",
+  "fail_to_pass": "python3 -m unittest tests.test_real_walk_prune -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_real_walk_prune.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

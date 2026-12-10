@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.8.0 — 2026-12-10
+
+- **Eval tasks from real bugs.** `real-quoted-split` (Invincible 1.5.2: the guard split quoted text into
+  commands) and `real-walk-prune` (CREED 283f79c: the file walk pruned by name and walked a skipped
+  path), each with its real regression test as the hidden test. Nine tasks; the solving stub passes 9/9
+  and no-op, test-rewriting and regressing agents score 0/9.
+
 ## 1.7.1 — 2026-12-10
 
 - **Guard tests found by `eng mutate`.** Running the new mutation tester on the guard showed 22 of 80
