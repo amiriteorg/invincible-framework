@@ -26,7 +26,8 @@ import sys
 EVIDENCE = re.compile(r"(^|/)(\.agents/evidence|\.eng-evidence)(/|$)")
 GATE_CONFIG = re.compile(r"(^|/)\.agents/engineering\.json$")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
-READ_ONLY_COMMANDS = ("cat", "ls", "head", "tail", "less", "grep", "rg", "find", "wc", "eng",
+# echo/printf only print; a redirect of their output into evidence is caught separately below.
+READ_ONLY_COMMANDS = ("cat", "ls", "head", "tail", "less", "grep", "rg", "find", "wc", "eng", "echo", "printf",
                       "./.agents/bin/eng", ".agents/bin/eng")
 
 

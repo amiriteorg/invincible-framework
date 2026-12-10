@@ -1168,24 +1168,49 @@ def tool_version(name):
 
 
 def make_tracked_tree(root, dest):
-    """Hard-link tracked files into a scan tree, so generated/ignored trees are never scanned."""
+    """Write every tracked file, as staged in the git index, into a scan tree. Returns None, or the
+    reason the tree is incomplete; the caller must then not report a pass. Build-like directories
+    are included when tracked (tracked means committed). Symlinks and submodules are not followed;
+    files over MAX_SCAN_BYTES are left to gitleaks' own size limit. (Hardening from WCKDai/platform,
+    LAB-1: the old tree skipped tracked build paths and silently dropped files it could not copy.)"""
     dest = Path(dest)
     if dest.exists():
-        shutil.rmtree(dest, ignore_errors=True)
-    dest.mkdir(parents=True, exist_ok=True)
-    for f in tracked_files(root):
-        src = Path(root) / f
-        if not src.is_file():
-            continue
-        dst = dest / f
-        dst.parent.mkdir(parents=True, exist_ok=True)
-        try:
-            os.link(src, dst)
-        except OSError:
-            try:
-                shutil.copy2(src, dst)
-            except OSError:
+        shutil.rmtree(dest)
+    dest.mkdir(parents=True)
+    if not git(root, "rev-parse", "--is-inside-work-tree").ok:
+        # No git (an archive, a synced copy): copy the files the walk finds; any failure is an error.
+        for f in tracked_files(root):
+            src = Path(root) / f
+            if src.is_symlink() or not src.is_file():
                 continue
+            try:
+                (dest / f).parent.mkdir(parents=True, exist_ok=True)
+                shutil.copyfile(src, dest / f)
+            except OSError as exc:
+                return f"could not copy {f}: {exc}"
+        return None
+    entries = index_entries(root)
+    if entries is None:
+        return "could not list the git index"
+    regular = [(p, x) for p, m, x in entries if m in ("100644", "100755")]
+    blobs = read_blobs(root, [x for _, x in regular])
+    if blobs is None:
+        return "could not read blobs from the git index"
+    for path, sha in regular:
+        blob = blobs.get(sha)
+        if isinstance(blob, tuple):
+            continue
+        if blob is None:
+            return f"missing blob for {path}"
+        target = (dest / path).resolve()
+        if dest.resolve() not in target.parents:
+            return f"unsafe path {path}"
+        try:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(blob)
+        except OSError as exc:
+            return f"could not write {path}: {exc}"
+    return None
 
 
 def run_scanner(root, cfg, name, outdir):
@@ -1208,14 +1233,28 @@ def run_scanner(root, cfg, name, outdir):
                     "--report-path", str(outfile), "--redact", "--exit-code", "1",
                     "--no-banner", "--max-target-megabytes", "2"]
         else:
-            tree = Path(outdir) / "gitleaks-tree"
-            make_tracked_tree(root, tree)
+            # The scan copy lives outside the evidence directory and is always removed: evidence is
+            # uploaded as a CI artifact, and a copy of the sources would publish any secret it holds.
+            tree = Path(tempfile.mkdtemp(prefix="eng-gitleaks-")) / "tree"
+            try:
+                problem = make_tracked_tree(root, tree)
+            except OSError as exc:
+                problem = f"could not build the scan tree: {exc}"
+            if problem:
+                shutil.rmtree(tree.parent, ignore_errors=True)
+                result["status"] = "error"
+                result["reason"] = problem
+                return result
             args = [exe, "dir", str(tree), "--report-format", "json",
                     "--report-path", str(outfile), "--redact", "--exit-code", "1",
                     "--no-banner", "--max-target-megabytes", "2"]
         if cfg_path.exists():
             args += ["--config", str(cfg_path)]
-        res = sh(args, cwd=root, timeout=c.get("timeout", 600), env=env)
+        try:
+            res = sh(args, cwd=root, timeout=c.get("timeout", 600), env=env)
+        finally:
+            if not history:
+                shutil.rmtree(tree.parent, ignore_errors=True)
         result["exit_code"] = res.code
         result["duration_s"] = round(res.dur, 2)
         logfile.write_text(redact_secrets(res.out + res.err), encoding="utf-8")
@@ -1224,6 +1263,12 @@ def run_scanner(root, cfg, name, outdir):
             try:
                 data = json.loads(outfile.read_text(encoding="utf-8") or "[]")
                 result["findings"] = len(data) if isinstance(data, list) else None
+                if not history and isinstance(data, list):  # report repository paths, not the deleted copy
+                    prefix = str(tree) + os.sep
+                    for item in data:
+                        if isinstance(item, dict) and str(item.get("File", "")).startswith(prefix):
+                            item["File"] = item["File"][len(prefix):]
+                    outfile.write_text(json.dumps(data, indent=2), encoding="utf-8")
             except json.JSONDecodeError:
                 result["findings"] = None
         if res.timed_out:

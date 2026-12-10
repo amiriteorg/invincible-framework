@@ -1596,6 +1596,37 @@ class GitleaksTests(EngTestCase):
         self.assertGreaterEqual(gl["findings"], 1)
 
 
+    # Hardening from WCKDai/platform's fork (LAB-1).
+    def config_gitleaks_only(self):
+        self.repo.write(".agents/engineering.json", json.dumps({
+            "schema": "eng-config/v1",
+            "commands": {"fast": [{"name": "true", "run": "true"}], "full": [{"name": "true", "run": "true"}]},
+            "security": {"required": ["gitleaks"], "optional": []},
+        }))
+
+    def test_tracked_build_paths_are_scanned_and_no_copy_is_left_in_evidence(self):
+        self.repo.write("dist/config.js", 'const k = "ghp_7Qm2Kd9Xp4Vb8Nz3Rc6Tf1Lw5Hs0Jg2Yd4Ae";\n')
+        self.repo.git("add", "-f", "dist/config.js")
+        self.repo.git("commit", "-qm", "built file")
+        self.repo.write("dist/config.js", "const k = null;\n")  # disk clean; the commit still holds it
+        self.config_gitleaks_only()
+        res = eng(self.tmp, "security", "--json")
+        gl = next(r for r in json.loads(res.stdout)["results"] if r["tool"] == "gitleaks")
+        self.assertEqual(gl["status"], "findings", gl)
+        evidence = self.tmp / ".agents" / "evidence"
+        self.assertEqual(list(evidence.rglob("gitleaks-tree")), [])
+        self.assertEqual([p for p in evidence.rglob("config.js")], [])
+        report = next(evidence.rglob("gitleaks.json"))
+        self.assertEqual({f["File"] for f in json.loads(report.read_text())}, {"dist/config.js"})
+
+    def test_unreadable_index_is_an_error_not_a_pass(self):
+        self.config_gitleaks_only()
+        (self.tmp / ".git" / "index").write_bytes(b"garbage")
+        res = eng(self.tmp, "security", "--json")
+        gl = next(r for r in json.loads(res.stdout)["results"] if r["tool"] == "gitleaks")
+        self.assertEqual(gl["status"], "error", gl)
+
+
 class LockfileDiscovery(unittest.TestCase):
     """osv-scanner is driven by explicit lockfiles so a worktree checkout still scans."""
 

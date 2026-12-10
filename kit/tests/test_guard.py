@@ -103,6 +103,21 @@ class StrictestDecisionTests(unittest.TestCase):
         self.assertEqual(self.guard.check_bash("ls; pwd")[0], None)
 
 
+class PrintingIsNotWritingTests(unittest.TestCase):
+    """Naming the evidence path in printed text is not an edit; redirecting into it is."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent-hooks"))
+        import guard
+        self.guard = guard
+
+    def test_printf_into_gitignore_is_allowed_redirect_into_evidence_is_not(self):
+        self.assertEqual(self.guard.check_bash("printf '.agents/evidence/\\n' > .gitignore")[0], None)
+        self.assertEqual(self.guard.check_bash("echo .agents/evidence/ >> .gitignore")[0], None)
+        self.assertEqual(self.guard.check_bash("echo x > .agents/evidence/run.json")[0], "deny")
+        self.assertEqual(self.guard.check_bash("printf x >> .agents/evidence/index.jsonl")[0], "deny")
+
+
 class HeredocTests(unittest.TestCase):
     def decision(self, command):
         res = call({"tool_name": "Bash", "tool_input": {"command": command}}, "claude")

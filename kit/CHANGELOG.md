@@ -1,5 +1,24 @@
 # Changelog
 
+## 1.20.0 — 2026-12-10
+
+- **The gitleaks scan copy matches what's committed and is never published.** More hardening from
+  WCKDai/platform's fork (LAB-1).
+  - The copy is built from the git index, the same content the guard scans. Before, it skipped
+    tracked files under build-like directories (`dist/`, `node_modules/`, ...) and files missing on
+    disk.
+  - A file that can't be listed, read or written makes the scan an error. Before, it was silently
+    dropped and the scan could still pass.
+  - The copy lives in a temporary directory that is always removed. It used to stay in
+    `.agents/evidence/`, which CI uploads as an artifact, so any secret in it was published with the
+    evidence.
+  - Paths in the report are relative to the repository.
+  - Directories without git (archives, synced copies) are still copied from disk; a copy failure
+    there is an error too.
+- **The guard no longer blocks printing the evidence path.** `echo`/`printf` that only name
+  `.agents/evidence` (for example, writing a `.gitignore`) are allowed. Redirecting into the evidence
+  directory is still denied.
+
 ## 1.19.0 — 2026-12-10
 
 More hardening from WCKDai/platform's fork (LAB-1). `release-check` now trusts only a record that can
