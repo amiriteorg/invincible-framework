@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.11.0 — 2026-12-10
+
+- **Design resources.** `skills/ui-ux/references/resources.md` lists icons, fonts, motion, effects and
+  galleries an agent can draw on when the design system has a gap. Each one gives the license as the site
+  stated it, or says that nobody checked it. Rules: read the license first, use galleries as reference
+  only, and keep effects accessible.
+- **Liquid Glass.** `apple-platforms` says to use the system's glass on OS 26 and later rather than
+  hand-made blur, and to check it with Reduce Transparency and Increase Contrast.
+
 ## 1.10.0 — 2026-12-10
 
 - **Import-aware references.** `eng map` and `eng impact` link files only within one language family,
