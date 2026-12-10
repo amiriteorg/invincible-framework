@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.12.3 — 2026-12-10
+
+- **The site shows what has been checked live.** The harness table gains a "Live check" column: Claude
+  Code (guard, edit check, stop gate), Codex 0.169 (guard, stop gate), OpenCode 2.4.5 (guard rules),
+  Gemini CLI (waiting on a login). The page now describes the code map, mutation testing, the agent eval
+  and the supply-chain controls. It credits the projects those ideas came from, and says that signed
+  provenance has not yet run in a real release.
+
 ## 1.12.2 — 2026-12-10
 
 - **OpenCode rules cover `git -C <dir>`.** Every shell rule also matches `git -C <dir> <subcommand> ...`,

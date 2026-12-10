@@ -55,15 +55,15 @@ describe a skipped, blocked or failed check as passing.
 
 ## Support today
 
-| Harness | Instructions | Skills | Guard | Edit check | Stop gate |
-| --- | --- | --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills` link | `PreToolUse` | `PostToolUse` | `Stop` |
-| Codex CLI | native | native | `PreToolUse` (`.codex/hooks.json`) | — | `Stop` |
-| Gemini CLI | `context.fileName` | native | `BeforeTool` | `AfterTool` | `AfterAgent` |
-| Goose | native `AGENTS.md` support not verified | — | `PreToolUse` (plugin hooks) | — | `Stop` |
-| Antigravity (`agy`) | native | native | no hook API found | — | — |
-| OpenCode | native | `.opencode/skills` link | `permissions` rules (`.opencode/opencode.json`) | — | — |
-| invincible-agent | implement §1–5 | implement §2 | implement §3 | implement §3b | implement §4 |
+| Harness | Instructions | Skills | Guard | Edit check | Stop gate | Live check (2026-12-10) |
+| --- | --- | --- | --- | --- | --- | --- |
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills` link | `PreToolUse` | `PostToolUse` | `Stop` | guard, edit check, stop gate |
+| Codex CLI | native | native | `PreToolUse` (`.codex/hooks.json`) | — | `Stop` | guard, stop gate (0.169) |
+| Gemini CLI | `context.fileName` | native | `BeforeTool` | `AfterTool` | `AfterAgent` | pending login |
+| Goose | native `AGENTS.md` support not verified | — | `PreToolUse` (plugin hooks) | — | `Stop` | not run |
+| Antigravity (`agy`) | native | native | no hook API found | — | — | — |
+| OpenCode | native | `.opencode/skills` link | `permissions` rules (`.opencode/opencode.json`) | — | — | guard rules (2.4.5) |
+| invincible-agent | implement §1–5 | implement §2 | implement §3 | implement §3b | implement §4 | — |
 
 OpenCode 2.x has no plugin hook that can block a tool call, so `eng init --agents opencode` writes the
 guard's rules as declarative `permissions` (`{action, resource, effect}`). A live check against
