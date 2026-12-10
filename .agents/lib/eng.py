@@ -2077,6 +2077,11 @@ def cmd_verify(args):
                     unverified.append(f"optional security:{res['tool']} {res['status']}: {res['reason']}")
             elif res["status"] == "skipped":
                 unverified.append(f"security:{res['tool']} skipped: {res['reason']}")
+    if args.profile == "full" and args.skip_security:
+        # A full run vouches for security; skipping it cannot produce a pass a release could use.
+        # (Hardening from WCKDai/platform, LAB-1.)
+        blocked = True
+        unverified.append("full-profile security checks were skipped")
     if args.changed:
         impact = impact_data(root, args.base or "HEAD")
         if impact and "error" in impact:

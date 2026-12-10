@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.22.0 — 2026-12-10
+
+- **A full run that skips security cannot authorize a release.** `eng verify --profile full
+  --skip-security` used to record a passing full run, and `release-check` accepted it. It is now
+  `blocked` (exit 2) with "full-profile security checks were skipped". Found by running
+  WCKDai/platform's test suite against the kit (LAB-1).
+
 ## 1.21.0 — 2026-12-10
 
 - **The pin audit reports errors instead of a false clean.** This is the last part of WCKDai/platform's

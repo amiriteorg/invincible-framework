@@ -520,6 +520,16 @@ class ReleaseTests(EngTestCase):
         self.assertEqual(res.returncode, 1, res.stdout)
         self.assertIn("passing full evidence for HEAD", res.stdout)
 
+    def test_full_run_without_security_is_blocked_and_cannot_release(self):
+        self.prepare_release()
+        res = eng(self.tmp, "verify", "--profile", "full", "--skip-security")
+        self.assertEqual(res.returncode, 2, res.stdout)
+        record = json.loads(next((self.tmp / ".agents" / "evidence").glob("*.json")).read_text())
+        self.assertEqual(record["verdict"]["status"], "blocked")
+        self.assertIn("full-profile security checks were skipped", record["verdict"]["unverified"])
+        self.assertEqual(self.release().returncode, 1)
+        self.assertEqual(self.release("--evidence", record["id"]).returncode, 1)
+
     def test_failed_release_writes_no_attestation(self):
         self.prepare_release()
         res = eng(self.tmp, "release-check", "--version", "1.2.3", "--artifact", "dist/app.txt",
