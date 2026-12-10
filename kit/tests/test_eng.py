@@ -348,6 +348,33 @@ class ReleaseTests(EngTestCase):
         self.assertIn("release evidence", res.stdout)
         self.assertEqual(eng(self.tmp, "evidence", "verify").returncode, 0)
 
+    def test_attest_writes_slsa_provenance_that_verifies(self):
+        self.prepare_release()
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
+        res = eng(self.tmp, "release-check", "--version", "1.2.3", "--artifact", "dist/app.txt",
+                  "--notes", "notes.md", "--rollback", "rollback.md", "--attest", "dist/provenance.intoto.json")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        statement = json.loads((self.tmp / "dist" / "provenance.intoto.json").read_text())
+        self.assertEqual(statement["_type"], "https://in-toto.io/Statement/v1")
+        self.assertEqual(statement["predicateType"], "https://slsa.dev/provenance/v1")
+        self.assertEqual(statement["subject"][0]["name"], "dist/app.txt")
+        self.assertEqual(statement["subject"][0]["digest"]["sha256"], eng_lib.sha256_file(self.tmp / "dist" / "app.txt"))
+        deps = statement["predicate"]["buildDefinition"]["resolvedDependencies"]
+        self.assertEqual(deps[0]["digest"]["gitCommit"], self.repo.git("rev-parse", "HEAD").stdout.strip())
+        ok = eng(self.tmp, "provenance", "verify", "dist/provenance.intoto.json", "dist/app.txt")
+        self.assertEqual(ok.returncode, 0, ok.stdout + ok.stderr)
+        (self.tmp / "dist" / "app.txt").write_text("swapped\n")
+        bad = eng(self.tmp, "provenance", "verify", "dist/provenance.intoto.json", "dist/app.txt")
+        self.assertEqual(bad.returncode, 1)
+        self.assertIn("dist/app.txt", bad.stdout)
+
+    def test_failed_release_writes_no_attestation(self):
+        self.prepare_release()
+        res = eng(self.tmp, "release-check", "--version", "1.2.3", "--artifact", "dist/app.txt",
+                  "--notes", "notes.md", "--rollback", "rollback.md", "--attest", "dist/p.json")
+        self.assertEqual(res.returncode, 1)
+        self.assertFalse((self.tmp / "dist" / "p.json").exists())
+
     def test_release_refuses_a_performance_regression(self):
         self.prepare_release()
         self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
@@ -515,6 +542,42 @@ class InitTests(EngTestCase):
         commit = run(["git", "commit", "-m", "should be blocked"], cwd=self.tmp)
         self.assertNotEqual(commit.returncode, 0)
         self.assertIn("aws-access-key", commit.stdout + commit.stderr)
+
+
+class TaskCheckTests(EngTestCase):
+    """`eng task check`: every acceptance criterion names a check, and --run executes them."""
+
+    def task(self, criteria):
+        self.repo.write("TASK.md", "# T-1 — Demo\n\n## Objective\n\nx\n\n## Acceptance criteria\n\n"
+                        + "\n".join(criteria) + "\n\n## Scope and non-goals\n\nnone\n")
+        self.repo.init()
+
+    def test_template_is_rejected_until_filled(self):
+        self.repo.write("TASK.md", (KIT / "templates" / "TASK.md").read_text())
+        self.repo.init()
+        res = eng(self.tmp, "task", "check", "TASK.md")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("placeholder", res.stdout)
+
+    def test_criterion_without_check_fails(self):
+        self.task(["- [ ] AC1: totals are exact — verify: `true`", "- [ ] AC2: docs updated"])
+        res = eng(self.tmp, "task", "check", "TASK.md")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("AC2", res.stdout)
+
+    def test_run_executes_checks(self):
+        self.task(["- [x] AC1: passes — verify: `true`", "- [ ] AC2: fails — verify: `false`"])
+        self.assertEqual(eng(self.tmp, "task", "check", "TASK.md").returncode, 0)
+        res = eng(self.tmp, "task", "check", "TASK.md", "--run")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("AC2", res.stdout)
+        self.task(["- [x] AC1: passes — verify: `true`", "- [ ] AC2: also passes — verify: `test -f TASK.md`"])
+        self.assertEqual(eng(self.tmp, "task", "check", "TASK.md", "--run").returncode, 0)
+
+    def test_no_criteria_section_fails(self):
+        self.repo.write("TASK.md", "# T\n\nNothing here.\n")
+        self.repo.init()
+        self.assertEqual(eng(self.tmp, "task", "check", "TASK.md").returncode, 1)
 
 
 class RepoMapTests(EngTestCase):

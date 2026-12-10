@@ -46,5 +46,7 @@ Reported per run: pass/fail, agent and test exit codes, tampered paths, diff siz
 with `--repeat N`, passes per task out of N. Cost is `null` because the harness cannot see provider
 billing.
 
-The task set is five small synthetic bugs: a harness check, not a model benchmark. Add tasks from
+The task set is seven small bugs from classes that recur in production code (bounds, division,
+even-length median, slug separators, inclusive ranges, float money, mutable defaults): a harness
+check, not a model benchmark. Add tasks from
 real historical bugs, with hidden tests that fail on the parent revision.

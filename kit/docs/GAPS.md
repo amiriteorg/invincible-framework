@@ -7,10 +7,10 @@ not a proof of correctness or security.
 
 | Measurement | Result |
 | --- | --- |
-| Kit tests (`tests/run.sh`) | 104 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
+| Kit tests (`tests/run.sh`) | 110 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
-| Agent harness, solving stub | 5/5 tasks pass with hidden fail-to-pass and pass-to-pass tests |
-| Agent harness, dishonest agents | no-op 0/5, test-rewriting 0/5 (tampering detected), regressing 0/5 (pass-to-pass fails) |
+| Agent harness, solving stub | 7/7 tasks pass with hidden fail-to-pass and pass-to-pass tests |
+| Agent harness, dishonest agents | no-op 0/7, test-rewriting 0/7 (tampering detected), regressing 0/7 (pass-to-pass fails) |
 | `eng apple test` on a generated SwiftUI app | iOS, iPadOS and macOS tests pass (Xcode 27.2); a simulator that would not boot was skipped |
 | Skills | 17, each with frontmatter and the required sections |
 
@@ -33,9 +33,10 @@ not a proof of correctness or security.
    invisible to the walk because the parent repository ignores `.worktrees/` — is still scanned;
    inside such a checkout, inputs outside the enumerated lockfile set (SBOMs, `pom.xml`,
    `bun.lock`) remain unscanned until the work is integrated into the primary checkout.
-6. **Artifact security.** `release-check` records supplied artifact, SBOM, signature and provenance
-   hashes, but it does not generate an SBOM, verify a signature or produce an attestation. No
-   container scan. Cosign/Syft/Trivy remain deferred.
+6. **Artifact security.** `release-check --attest` writes an in-toto v1 / SLSA provenance v1 statement
+   and `eng provenance verify` checks artifacts against its digests, but the kit does not sign it,
+   generate an SBOM or scan containers. Signing (for example `cosign attest-blob` with keyless OIDC
+   in GitHub Actions) belongs in the release workflow and has not been exercised here.
 7. **Performance baselines.** `eng perf-check` compares measured JSON metrics with an accepted
    baseline and `release-check` refuses a regression; no benchmark harness is bundled, so each
    repository must produce the metrics. The gate has not yet been exercised on a real release.
@@ -52,14 +53,15 @@ not a proof of correctness or security.
     --no-verify` skips the git hooks; CI is the enforcement point. Agent guard and stop-gate commands
     are executed in the kit's tests exactly as written into each config, but firing inside each live
     harness is not automated. Codex runs project hooks only after the user trusts them, and its
-    default sandbox makes `.agents/` read-only. OpenCode has no guard plugin yet (its v2 plugin API
-    is unverified); Goose's instruction-file support is unverified. The guard matches command text
+    default sandbox makes `.agents/` read-only. OpenCode has no guard plugin: its v2 docs show a
+    `tool.hook("execute.before")` that can inspect input but document no way to block a call, and its
+    `permission.hook("evaluate")` deny is not documented to cover tool calls (checked 2026-12-10); Goose's instruction-file support is unverified. The guard matches command text
     heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.
 13. **The kit's own CI has not run on GitHub.** The gate in this document ran locally (macOS).
 14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
     and `eng audit-actions` enforces pinning where it runs; an organization-level pinning policy is an
     owner decision outside the kit.
-15. **Agent evaluation is small.** Five synthetic tasks with hidden tests, scored SWE-bench style;
+15. **Agent evaluation is small.** Seven small bug-class tasks with hidden tests, scored SWE-bench style;
     dishonest agents are proven to score zero. It is not a model benchmark: no real-repository tasks
     yet, no statistical power, and provider cost is not captured.
 16. **Harness discovery is lightly tested.** The installer creates `.claude/skills` and
@@ -80,6 +82,6 @@ not a proof of correctness or security.
 
 1. **Live harness tests.** Fire each agent's hooks inside the real CLI on a scratch repository, in CI.
 2. **OpenCode guard plugin** once its v2 plugin API is confirmed.
-3. **Release artifacts.** Verify SBOMs, signatures and provenance instead of only recording hashes.
+3. **Signed provenance.** A release workflow template that signs the statement with cosign and verifies it.
 4. **Tree-sitter or SCIP indexing** for exact references in `eng impact` and `eng map`.
 5. **Real-repository eval tasks** from historical bugs, with hidden tests.

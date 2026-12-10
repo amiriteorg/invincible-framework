@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.5.0 — 2026-12-10
+
+- **Provenance.** `release-check --attest <path>` writes an in-toto v1 statement with a SLSA
+  provenance v1 predicate (artifact digests, commit, version, builder, the evidence relied on);
+  `eng provenance verify` checks artifacts against it. Signing stays in CI (cosign).
+- **Traceable tasks.** `templates/TASK.md` lists acceptance criteria as checks
+  (`— verify: \`command\``); `eng task check <file> [--run]` rejects criteria without a check or with
+  placeholders, and runs them (after GitHub spec-kit).
+- **Evaluation.** Two more bug-class tasks (`money-rounding`, `mutable-default`): seven in total.
+- OpenCode guard: still not shipped; its v2 docs document no way to block a tool call (see GAPS).
+
 ## 1.4.0 — 2026-12-10
 
 One command sets a repository up for agents.

@@ -1,0 +1,12 @@
+{
+  "id": "money-rounding",
+  "prompt": "total() sums prices as floats, so total(['1.005']) returns '1.00' and some sums are off by a cent. Prices are decimal strings; totals must be exact and round half up to two decimals, still returned as a string.",
+  "fail_to_pass": "python3 -m unittest tests.test_money_rounding -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_money_rounding.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

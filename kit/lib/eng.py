@@ -1855,7 +1855,78 @@ def cmd_release_check(args):
         data["verdict"] = {"status": "pass", "checks": len(data["checks"])}
         path, digest = write_evidence(root, data, evidence_dir(root) / eid)
         print(f"release evidence: {rel(root, path)}  sha256:{digest[:16]}")
+        if getattr(args, "attest", None):
+            out = Path(args.attest)
+            out = out if out.is_absolute() else root / out
+            statement = provenance_statement(root, data, eid, digest)
+            atomic_write(out, json.dumps(statement, indent=2, sort_keys=True) + "\n")
+            print(f"provenance: {rel(root, out)} (in-toto v1, SLSA provenance v1; unsigned — sign it in CI, "
+                  f"e.g. cosign attest-blob --predicate <predicate> --type slsaprovenance1 <artifact>)")
     return exit_code
+
+
+def provenance_statement(root, release, release_id, release_sha):
+    """An in-toto v1 Statement with a SLSA v1 provenance predicate for the release's artifacts."""
+    remote = git(root, "config", "--get", "remote.origin.url").out.strip()
+    remote = re.sub(r"//[^/@]+@", "//", remote)  # never record credentials embedded in a URL
+    evidence = release.get("evidence") or {}
+    return {
+        "_type": "https://in-toto.io/Statement/v1",
+        "subject": [{"name": a["path"], "digest": {"sha256": a["sha256"]}} for a in release["artifacts"]],
+        "predicateType": "https://slsa.dev/provenance/v1",
+        "predicate": {
+            "buildDefinition": {
+                "buildType": "https://invincible.run/eng/release-check/v1",
+                "externalParameters": {"version": release["version"]},
+                "internalParameters": {"evidence": evidence},
+                "resolvedDependencies": [{
+                    "uri": f"git+{remote}" if remote else "git+local",
+                    "digest": {"gitCommit": release["git"]["head"]},
+                }],
+            },
+            "runDetails": {
+                "builder": {"id": "https://invincible.run/eng", "version": {"eng": VERSION}},
+                "metadata": {"invocationId": release_id, "startedOn": release.get("started_at"),
+                             "finishedOn": release.get("finished_at")},
+                "byproducts": [{"name": "eng-release-evidence", "digest": {"sha256": release_sha}}],
+            },
+        },
+    }
+
+
+def cmd_provenance(args):
+    root = Path(args.root)
+    path = Path(args.statement)
+    path = path if path.is_absolute() else root / path
+    try:
+        statement = json.loads(path.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as exc:
+        print(f"eng provenance: cannot read {args.statement}: {exc}", file=sys.stderr)
+        return 2
+    if statement.get("_type") != "https://in-toto.io/Statement/v1" or \
+            statement.get("predicateType") != "https://slsa.dev/provenance/v1":
+        print("eng provenance: not an in-toto v1 statement with a SLSA v1 predicate")
+        return 1
+    subjects = {s.get("name"): (s.get("digest") or {}).get("sha256") for s in statement.get("subject") or []}
+    failures = []
+    for artifact in args.artifacts:
+        p = Path(artifact)
+        p = p if p.is_absolute() else root / p
+        want = subjects.get(artifact) or subjects.get(Path(artifact).name)
+        if want is None:
+            failures.append(f"{artifact}: not a subject of this statement")
+        elif not p.is_file():
+            failures.append(f"{artifact}: missing")
+        elif sha256_file(p) != want:
+            failures.append(f"{artifact}: sha256 does not match the statement")
+    for f in failures:
+        print(f"eng provenance: {f}")
+    if failures:
+        return 1
+    commit = statement["predicate"]["buildDefinition"]["resolvedDependencies"][0]["digest"].get("gitCommit", "?")
+    print(f"eng provenance: ok — {len(args.artifacts)} artifact(s) match; built from commit {commit[:12]}. "
+          "Digests checked; the statement's signature is not (verify it with cosign).")
+    return 0
 
 
 # ----------------------------------------------------------------------------- worktree
@@ -2011,6 +2082,70 @@ def cmd_worktree(args):
         print(Path(root) / WORKTREE_DIR / args.name)
         return 0
     return 2
+
+
+# ----------------------------------------------------------------------------- task
+
+# Spec-to-verification traceability (after GitHub spec-kit's specify → plan → tasks → converge):
+# every acceptance criterion in a task file names the check that proves it.
+AC_LINE = re.compile(r"^\s*-\s*\[( |x|X)\]\s*(.+)$")
+AC_VERIFY = re.compile(r"verify:\s*`([^`]+)`")
+
+
+def task_criteria(text):
+    lines = text.splitlines()
+    try:
+        start = next(i for i, l in enumerate(lines) if re.match(r"^##\s+Acceptance criteria\s*$", l, re.I))
+    except StopIteration:
+        return None
+    out = []
+    for line in lines[start + 1:]:
+        if line.startswith("## "):
+            break
+        m = AC_LINE.match(line)
+        if m:
+            body = m.group(2).strip()
+            label = re.match(r"(AC\d+)", body)
+            check = AC_VERIFY.search(body)
+            out.append({"id": label.group(1) if label else body[:24], "done": m.group(1) != " ",
+                        "text": body, "verify": check.group(1).strip() if check else None})
+    return out
+
+
+def cmd_task(args):
+    root = Path(args.root)
+    path = Path(args.file)
+    path = path if path.is_absolute() else root / path
+    if not path.is_file():
+        print(f"eng task: no such file {args.file}", file=sys.stderr)
+        return 2
+    criteria = task_criteria(read_text(path))
+    if not criteria:
+        print("eng task: no '## Acceptance criteria' section with checklist items")
+        return 1
+    problems = []
+    for c in criteria:
+        if "<" in c["text"] and ">" in c["text"]:
+            problems.append(f"{c['id']}: still contains a template placeholder")
+        elif not c["verify"]:
+            problems.append(f"{c['id']}: names no check (add  — verify: `<command>`)")
+    if problems:
+        for p in problems:
+            print(f"eng task: {p}")
+        return 1
+    if not args.run:
+        print(f"eng task: {len(criteria)} criteria, each with a check (use --run to execute them)")
+        return 0
+    failed = 0
+    for c in criteria:
+        res = sh(c["verify"], cwd=root, timeout=900, shell=True)
+        status = "pass" if res.ok else "FAIL"
+        failed += 0 if res.ok else 1
+        print(f"  {status:<4} {c['id']:<6} {c['verify']}")
+        if not res.ok:
+            print("       " + " ".join(tail(res.out + res.err, 5, 400).split()))
+    print(f"eng task: {len(criteria) - failed}/{len(criteria)} criteria verified")
+    return 1 if failed else 0
 
 
 # ----------------------------------------------------------------------------- map
@@ -2893,6 +3028,12 @@ def main(argv=None):
     p = sub.add_parser("audit-actions", help="require GitHub Actions pinned to commit SHAs")
     p.set_defaults(func=cmd_audit_actions)
 
+    p = sub.add_parser("task", help="check a task file's acceptance criteria and their checks")
+    p.add_argument("action", choices=["check"])
+    p.add_argument("file")
+    p.add_argument("--run", action="store_true", help="execute each criterion's check")
+    p.set_defaults(func=cmd_task)
+
     p = sub.add_parser("map", help="ranked repository map (files and definitions) within a token budget")
     p.add_argument("--tokens", type=int, default=1024)
     p.add_argument("--focus", action="append", help="file to personalize the ranking toward (repeatable)")
@@ -2928,7 +3069,14 @@ def main(argv=None):
     p.add_argument("--max-regression", type=float, default=5.0,
                    help="allowed regression percentage (default 5)")
     p.add_argument("--require-performance", action="store_true")
+    p.add_argument("--attest", metavar="PATH", help="on pass, write an in-toto/SLSA provenance statement")
     p.set_defaults(func=cmd_release_check)
+
+    p = sub.add_parser("provenance", help="check artifacts against an in-toto/SLSA provenance statement")
+    p.add_argument("action", choices=["verify"])
+    p.add_argument("statement")
+    p.add_argument("artifacts", nargs="+")
+    p.set_defaults(func=cmd_provenance)
 
     p = sub.add_parser("perf-check", help="compare measured metrics with an accepted baseline")
     p.add_argument("--baseline", required=True)

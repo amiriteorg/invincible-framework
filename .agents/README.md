@@ -57,6 +57,7 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng audit-actions` | Require every `uses:` to be a 40-hex commit SHA (or a reviewed exception). |
 | `eng audit-workflows [--json]` | Token permissions, `pull_request_target` checkouts and script injection in workflows. |
 | `eng apple test/build/destination --platform <p>` | Xcode build/test on a simulator that satisfies the deployment target, or the Mac. |
+| `eng provenance verify <statement> <artifacts...>` | Check artifacts against an in-toto/SLSA statement from `release-check --attest`. |
 | `eng artifact <paths...>` | SHA-256 and size for release artifacts. |
 | `eng release-check ...` | Require clean HEAD, passing full evidence, version, notes, rollback, artifacts and a performance comparison; write release evidence. |
 | `eng perf-check ...` | Compare measured metrics with an accepted baseline; fail on a regression beyond the tolerance. |
@@ -64,6 +65,7 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng worktree create/list/remove` | Isolated `.worktrees/<name>` with an owner record. |
 | `eng evidence verify/list/show` | Recompute hashes and check the evidence chain. |
 | `eng evidence fresh [--hook]` | Does a record (any verdict) cover the exact current tree? The stop gate. |
+| `eng task check <TASK.md> [--run]` | Every acceptance criterion names a check; `--run` executes them. |
 | `eng map [--tokens N] [--focus F] [--base REF]` | Aider-style ranked repo map: files by PageRank over cross-file references, with signatures. |
 | `eng check-file <paths...>` | Fast syntax check of edited files; `file_checks` globs in `engineering.json` add commands. |
 | `eng doctor [--json]` | Tool and repository readiness. |
@@ -148,6 +150,16 @@ missing artifact, or a full evidence record that is not for the current HEAD. On
 hash-chained release record containing the artifact digest and the evidence it relied on. It does
 not publish, sign or deploy; human approval remains required. `--require-sbom` and `--sbom`,
 `--signature`, `--provenance` record optional artifact material.
+
+`--attest dist/provenance.intoto.json` also writes an in-toto v1 statement with a SLSA provenance v1
+predicate: the artifacts and their digests as subjects, the commit, version and builder, and the
+evidence the release relied on. It is unsigned; sign it in CI (for example
+`cosign attest-blob --predicate <predicate.json> --type slsaprovenance1 <artifact>` with keyless OIDC).
+Anyone can then check artifacts against it:
+
+```sh
+./.agents/bin/eng provenance verify dist/provenance.intoto.json dist/app.tar.gz
+```
 
 ## Security
 

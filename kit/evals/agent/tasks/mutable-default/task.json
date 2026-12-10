@@ -1,0 +1,12 @@
+{
+  "id": "mutable-default",
+  "prompt": "add_tag() keeps tags from earlier calls when no list is passed: add_tag('a') then add_tag('b') returns ['a', 'b']. Each call without a list must start from an empty list; passing a list keeps working.",
+  "fail_to_pass": "python3 -m unittest tests.test_mutable_default -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_mutable_default.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

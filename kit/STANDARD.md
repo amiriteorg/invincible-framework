@@ -19,7 +19,7 @@ Deliver secure, reliable, maintainable, genuinely useful production software. Op
 - Destructive migrations, production deployments, credential access, privilege changes, messages to people outside the session and public releases require explicit approval. Approval for one action does not cover the next.
 
 ## Task lifecycle
-1. Establish objective, measurable acceptance criteria, risk, non-goals and task ID (`.agents/templates/TASK.md`).
+1. Establish objective, measurable acceptance criteria, risk, non-goals and task ID (`.agents/templates/TASK.md`); give each criterion the check that proves it, and confirm with `./.agents/bin/eng task check <file>` (`--run` executes them).
 2. Map the repository: `./.agents/bin/eng detect`, `./.agents/bin/eng map`, `git status`, relevant code, history, tests and interfaces. Discover commands from `.agents/engineering.json` and manifests; never invent them.
 3. Classify work as small, standard or high-risk. High-risk changes need a reviewed design and rollback strategy.
 4. Estimate blast radius before editing shared code: `./.agents/bin/eng impact --base origin/main`; load the skills it lists for the changed paths.
