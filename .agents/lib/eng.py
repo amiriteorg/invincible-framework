@@ -2357,8 +2357,11 @@ def file_definitions(path, text):
     defs = []
     if path.suffix == ".py":
         import ast
+        import warnings
         try:
-            tree = ast.parse(text)
+            with warnings.catch_warnings():  # another repository's deprecated escapes are not ours to print
+                warnings.simplefilter("ignore", SyntaxWarning)
+                tree = ast.parse(text)
         except SyntaxError:
             return defs
         lines = text.splitlines()
@@ -2442,6 +2445,42 @@ def rust_crates(root, files):
     return out
 
 
+LANG_FAMILY = {".py": "py", ".rs": "rs", ".go": "go", ".swift": "swift", ".rb": "rb",
+               ".kt": "jvm", ".kts": "jvm", ".java": "jvm", ".scala": "jvm",
+               ".js": "js", ".jsx": "js", ".ts": "js", ".tsx": "js", ".mjs": "js", ".cjs": "js"}
+PY_IMPORT = re.compile(r"^\s*(?:from\s+(\.*[\w.]*)\s+import\s+([\w*, ()\\\n]+)|import\s+([\w., ]+))", re.M)
+JS_IMPORT = re.compile(r"""(?:from\s*|require\(\s*|import\(\s*|^\s*import\s+)['"]([^'"]+)['"]""", re.M)
+GO_IMPORT = re.compile(r'"([^"\s]+)"')
+
+
+def module_stem(path):
+    """The name other files import a file by: its stem, or its directory for __init__/index/mod files."""
+    p = Path(path)
+    return p.parent.name if p.stem in ("__init__", "index", "mod") else p.stem
+
+
+def imported_names(path, text):
+    """Module names a Python, JS/TS or Go file imports (last path components and imported names)."""
+    family = LANG_FAMILY.get(Path(path).suffix)
+    names = set()
+    if family == "py":
+        for frm, what, plain in PY_IMPORT.findall(text):
+            for mod in ([frm] if frm else []) + [m.split(" as ")[0] for m in plain.split(",")]:
+                names.update(x for x in mod.strip().strip(".").split(".") if x)
+            names.update(w.split(" as ")[0].strip() for w in re.split(r"[,()\s]+", what) if w.strip())
+    elif family == "js":
+        for spec in JS_IMPORT.findall(text):
+            base = spec.rstrip("/").rsplit("/", 1)[-1]
+            base = re.sub(r"\.(js|jsx|ts|tsx|mjs|cjs)$", "", base)
+            names.add(spec.rstrip("/").rsplit("/", 2)[-2] if base == "index" and "/" in spec else base)
+    elif family == "go":
+        block = re.findall(r"import\s*\(([^)]*)\)|import\s+(\"[^\"]+\")", text)
+        for group, single in block:
+            for spec in GO_IMPORT.findall(group or single):
+                names.add(spec.rsplit("/", 1)[-1])
+    return names
+
+
 def reference_graph(root):
     """(texts, defs, edges): source files, their definitions, and weighted edges from each file to the
     files defining top-level names it uses. Shared by `eng map` (ranking) and `eng impact` (dependents)."""
@@ -2472,11 +2511,24 @@ def reference_graph(root):
     n_files = max(len(texts), 1)
     aux = MAP_AUX
     crates = rust_crates(root, texts)
+    imports = {f: imported_names(f, t) for f, t in texts.items()
+               if LANG_FAMILY.get(Path(f).suffix) in ("py", "js", "go")}
 
     def reachable(src, dst):
-        """Rust: a file can only use what its own crate or the crates it depends on define."""
-        a, b = crates.get(src), crates.get(dst)
-        return not (a and b) or a[0] == b[0] or b[0] in a[1]
+        """Can src use a name defined in dst? Same language family only; Rust within the crate or its
+        declared dependencies; Python and JS/TS only through an import of dst's module; Go within the
+        package directory or through an import of it."""
+        fam = LANG_FAMILY.get(Path(src).suffix)
+        if fam != LANG_FAMILY.get(Path(dst).suffix):
+            return False
+        if fam == "rs":
+            a, b = crates.get(src), crates.get(dst)
+            return not (a and b) or a[0] == b[0] or b[0] in a[1]
+        if fam in ("py", "js"):
+            return module_stem(dst) in imports.get(src, ())
+        if fam == "go":
+            return Path(src).parent == Path(dst).parent or Path(dst).parent.name in imports.get(src, ())
+        return True
 
     edges = {}
     for f, words in idents.items():

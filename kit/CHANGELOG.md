@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.10.0 — 2026-12-10
+
+- **Import-aware references.** `eng map` and `eng impact` link files only within one language family,
+  and for Python and JS/TS only through an import of the target module (Go: same package or an
+  import). A name merely mentioned in a comment or string no longer makes a file a dependent. On this
+  repository `eng map` now ranks `kit/lib/eng.py` and the guard first.
+- **Syntax warnings fail the kit.** `tests/run.sh` parses every kit Python file with warnings as
+  errors; it caught a deprecated `"\;"` escape in an eval test, now fixed. `eng map` no longer prints
+  another repository's syntax warnings.
+
 ## 1.9.0 — 2026-12-10
 
 - **`eng impact` lists dependents.** Files that use names defined in the changed files, strongest first,

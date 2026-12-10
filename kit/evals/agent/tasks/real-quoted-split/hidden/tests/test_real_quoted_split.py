@@ -13,7 +13,7 @@ class QuotedSplitTest(unittest.TestCase):
         self.assertEqual(parts("echo 'x | y'; pwd"), ["echo 'x | y'", "pwd"])
 
     def test_escapes(self):
-        self.assertEqual(parts("echo a\; b"), ["echo a\; b"])
+        self.assertEqual(parts("echo a\\; b"), ["echo a\\; b"])
         self.assertEqual(parts('echo "say \\" ; still quoted"; ls'), ['echo "say \\" ; still quoted"', "ls"])
         self.assertEqual(parts("echo 'a\\' ; ls"), ["echo 'a\\'", "ls"])
 

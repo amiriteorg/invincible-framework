@@ -52,7 +52,7 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng init [--force] [--hooks] [--ci] [--agents <list>] [--stop-gate]` | Write config, AGENTS section, skill links, git hooks, CI, and agent guard/stop hooks. |
 | `eng verify --profile fast` | Run configured fast commands; write evidence. |
 | `eng verify --profile full` | Fast/full commands + required security scans. |
-| `eng impact --base <ref>` | Changed files, symbols, references, likely tests, contracts, dependents (from the `eng map` graph; crate-aware for Rust), skills to load. |
+| `eng impact --base <ref>` | Changed files, symbols, references, likely tests, contracts, dependents (from the `eng map` graph; import-aware for Python, JS/TS and Go, crate-aware for Rust), skills to load. |
 | `eng security [--json] [--require]` | gitleaks, semgrep, OSV, actionlint, zizmor when installed. |
 | `eng audit-actions` | Require every `uses:` to be a 40-hex commit SHA (or a reviewed exception). |
 | `eng audit-workflows [--json]` | Token permissions, `pull_request_target` checkouts and script injection in workflows. |

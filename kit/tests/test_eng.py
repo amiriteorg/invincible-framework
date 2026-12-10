@@ -472,6 +472,21 @@ class ImpactTests(EngTestCase):
         self.assertEqual(dependents[0], "billing/invoice.py")  # uses two of its names
         self.assertIn("dependents:", eng(self.tmp, "impact", "--base", "HEAD").stdout)
 
+    def test_python_and_js_dependents_require_an_import(self):
+        self.repo.write("core/money.py", "class Money:\n    pass\n")
+        self.repo.write("billing/invoice.py", "from core.money import Money\n\ndef total():\n    return Money()\n")
+        self.repo.write("billing/rel.py", "from ..core import money\n\ndef f():\n    return money.Money()\n")
+        self.repo.write("docs_gen/notes.py", "# Money is mentioned here but never imported\nTEXT = 'Money'\n")
+        self.repo.write("web/format.ts", "export function formatPrice(n: number) { return String(n) }\n")
+        self.repo.write("web/cart.ts", "import { formatPrice } from './format'\nexport const label = formatPrice(1)\n")
+        self.repo.write("web/other.ts", "// formatPrice is a word here, not an import\nexport const x = 'formatPrice'\n")
+        self.repo.init()
+        self.repo.write("core/money.py", "class Money:\n    pass  # changed\n")
+        self.repo.write("web/format.ts", "export function formatPrice(n: number) { return String(n) } // changed\n")
+        data = json.loads(eng(self.tmp, "impact", "--base", "HEAD", "--json").stdout)
+        self.assertEqual(sorted(d["file"] for d in data["dependents"]),
+                         ["billing/invoice.py", "billing/rel.py", "web/cart.ts"])
+
     def test_rust_dependents_respect_crate_dependencies(self):
         self.repo.write("Cargo.toml", '[workspace]\nmembers = ["crates/*"]\n')
         self.repo.write("crates/ui/Cargo.toml", '[package]\nname = "ui"\n\n[dependencies]\nengine = { path = "../engine" }\n')

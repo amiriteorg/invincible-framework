@@ -4,6 +4,18 @@ set -eu
 cd "$(dirname "$0")/.."
 
 echo "== python syntax"
+# Every Python file in the kit must parse with warnings as errors (deprecated escapes included).
+python3 -W error -c '
+import ast, pathlib, sys
+bad = []
+for p in pathlib.Path(".").rglob("*.py"):
+    try:
+        ast.parse(p.read_text(encoding="utf-8"), str(p))
+    except (SyntaxError, SyntaxWarning) as exc:
+        bad.append(f"{p}: {exc}")
+print("\n".join(bad) or "all kit Python files parse cleanly")
+sys.exit(1 if bad else 0)
+'
 python3 -m py_compile lib/eng.py agent-hooks/guard.py agent-hooks/claude-guard.py tests/test_eng.py tests/test_claude_guard.py tests/test_guard.py evals/run.py evals/agent/run.py evals/agent/stub_agent.py
 
 echo "== unit and integration tests"
