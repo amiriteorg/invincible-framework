@@ -11,7 +11,7 @@ not a proof of correctness or security.
 | Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
 | Agent harness, solving stub | 7/7 tasks pass with hidden fail-to-pass and pass-to-pass tests |
 | Agent harness, dishonest agents | no-op 0/7, test-rewriting 0/7 (tampering detected), regressing 0/7 (pass-to-pass fails) |
-| `eng apple test` on a generated SwiftUI app | iOS, iPadOS and macOS tests pass (Xcode 27.2); a simulator that would not boot was skipped |
+| `eng apple test` on generated SwiftUI apps | iOS, iPadOS, macOS and watchOS tests pass (Xcode 27.2); a simulator that would not boot was skipped |
 | Skills | 17, each with frontmatter and the required sections |
 
 ## Not implemented / not verified
@@ -74,8 +74,8 @@ not a proof of correctness or security.
     pass rate, cost, latency and escaped regressions across the workspace is a later step.
 
 
-19. **Apple platforms.** `eng apple` was exercised on a real iOS/iPadOS/macOS app (Xcode 27.2);
-    watchOS, tvOS and visionOS destinations are covered by unit tests only. UI tests, screenshots and
+19. **Apple platforms.** `eng apple` was exercised on real iOS/iPadOS/macOS and watchOS apps
+    (Xcode 27.2); tvOS and visionOS destinations are covered by unit tests only (no runtimes installed). UI tests, screenshots and
     archive/notarization are guided by the skill, not automated.
 
 ## Next improvements
