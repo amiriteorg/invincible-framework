@@ -1,0 +1,135 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Invincible — engineering standard for coding agents</title>
+<meta name="description" content="The engineering standard and control kit for coding agents: one standard, the eng CLI with hash-chained evidence, {{SKILLCOUNT}} task skills, guard hooks and a pinned CI gate. One command to install.">
+<meta name="color-scheme" content="light dark">
+<link rel="canonical" href="https://invincible.run/">
+<link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="/assets/styles.css">
+<link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
+<meta property="og:title" content="Invincible">
+<meta property="og:description" content="The engineering standard and control kit for coding agents.">
+<meta property="og:url" content="https://invincible.run/">
+<meta property="og:type" content="website">
+<script src="/assets/app.js" defer></script>
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="top wrap">
+  <a class="mark" href="/" aria-label="Invincible home"><svg viewBox="14 14 72 72" aria-hidden="true"><polygon points="22,14 78,14 78,30 59,30 59,70 78,70 78,86 22,86 22,70 41,70 41,30 22,30"/></svg>Invincible</a>
+  <span class="ver">v{{VERSION}}</span>
+</header>
+
+<main id="main" class="wrap">
+<section class="hero">
+  <h1>Agents that ship work you can prove.</h1>
+  <p>The engineering standard and control kit for coding agents. One standard every agent follows, a CLI that records what actually ran, {{SKILLCOUNT}} task skills, guard and stop hooks for Claude Code, Codex, Gemini CLI and Goose, native support in Antigravity and OpenCode, and a pinned CI gate. Plain files in <code>.agents/</code>; Python and git are the only runtime.</p>
+  <div class="cmd" role="group" aria-label="Install command">
+    <code id="cmd">curl -fsSL https://invincible.run/install | sh</code>
+    <button type="button" class="copy" data-copy="#cmd" hidden>Copy</button>
+  </div>
+  <p class="links"><a href="#install">Options</a><a href="#standard">Read the standard</a><a href="/llms.txt">For agents</a></p>
+</section>
+
+<section id="what">
+  <h2>What it does</h2>
+  <dl class="pairs">
+    <div><dt>Standard</dt><dd>One policy in <code>.agents/STANDARD.md</code>, linked from your <code>AGENTS.md</code>. Your repository's charter overrides it.</dd></div>
+    <div><dt>Gate</dt><dd><code>eng verify</code> runs the commands in <code>engineering.json</code> plus gitleaks, Semgrep, OSV and actionlint. A check that did not run is <em>skipped</em> or <em>blocked</em>, never <em>pass</em>.</dd></div>
+    <div><dt>Evidence</dt><dd>Every run is a hash-chained record of exact commands, exit codes, output hashes and git state. Agents report evidence, not confidence.</dd></div>
+    <div><dt>Isolation</dt><dd>Owned worktrees with concurrency caps, so parallel agents never share a checkout.</dd></div>
+    <div><dt>Guards</dt><dd>Git hooks block staged secrets and run the fast gate before push. The Claude Code guard denies <code>git add -A</code>, <code>--no-verify</code> and evidence edits.</dd></div>
+    <div><dt>Stop gate</dt><dd>An agent cannot finish while its changes are unverified: <code>eng evidence fresh</code> runs as the Stop hook and sends it back to run the gate.</dd></div>
+    <div><dt>Platforms</dt><dd>Presets for Rust, Go, Node/TypeScript, Python, Swift, Kotlin/Java, .NET, Elixir, Ruby and Deno. <code>eng apple test</code> runs Xcode tests on iPhone, iPad, Mac, Watch, TV and Vision simulators that match the deployment target.</dd></div>
+    <div><dt>Releases</dt><dd><code>eng release-check</code> refuses a dirty tree, stale evidence, missing notes or rollback, or a performance regression.</dd></div>
+  </dl>
+</section>
+
+<section id="agents">
+  <h2>Agents</h2>
+  <p class="note">One command wires each agent: <code>--agents claude,codex,gemini,goose,agy,opencode --stop-gate</code>. Any other harness implements the <a href="/kit/references/harness-contract.md">harness contract</a>.</p>
+  <div class="table-wrap">
+{{AGENTS}}
+  </div>
+</section>
+
+<section id="commands">
+  <h2>Commands</h2>
+  <dl class="pairs cmds">
+{{COMMANDS}}
+  </dl>
+</section>
+
+<section id="skills">
+  <h2>Skills</h2>
+  <p class="note">Loaded by Claude Code and OpenCode from <code>.agents/skills/</code>; any harness can read them.</p>
+  <dl class="pairs">
+{{SKILLS}}
+  </dl>
+</section>
+
+<section id="rules">
+  <h2>Rules</h2>
+  <ol class="list">
+{{RULES}}
+  </ol>
+</section>
+
+<section id="lifecycle">
+  <h2>Lifecycle</h2>
+  <ol class="list">
+{{LIFECYCLE}}
+  </ol>
+</section>
+
+<section id="install">
+  <h2>Install</h2>
+  <dl class="pairs">
+    <div><dt><code>--target &lt;dir&gt;</code></dt><dd>Repository to install into. Default: the current directory.</dd></div>
+    <div><dt><code>--hooks</code></dt><dd>Pre-commit secret guard and pre-push fast gate.</dd></div>
+    <div><dt><code>--ci</code></dt><dd>Adds <code>.github/workflows/agent-verify.yml</code> with pinned scanners.</dd></div>
+    <div><dt><code>--agents &lt;list&gt;</code></dt><dd>Wires <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>agy</code>, <code>opencode</code>: guard hooks and instruction files, keeping your settings.</dd></div>
+    <div><dt><code>--stop-gate</code></dt><dd>With <code>--agents</code>: the agent cannot finish until evidence covers its changes.</dd></div>
+    <div><dt><code>--force</code></dt><dd>Overwrites kit-owned config. Never touches your <code>AGENTS.md</code> text.</dd></div>
+  </dl>
+  <div class="cmd small"><code>curl -fsSL https://invincible.run/install | sh -s -- --hooks --ci --agents claude,codex,gemini --stop-gate</code></div>
+  <p class="note after">Re-run to upgrade. The installer checks the kit's SHA-256 before writing, appends one marked section to <code>AGENTS.md</code>, and writes a starter <code>engineering.json</code> from your build files. Then run <code>./.agents/bin/eng doctor</code> and fill the TODOs in <code>AGENTS.md</code>. To review first, download the <a href="/invincible-kit.tar.gz">tarball</a> (<a href="/invincible-kit.tar.gz.sha256">sha256</a>) or <a href="/invincible-kit.zip">zip</a> and run its <code>install.sh</code>.</p>
+</section>
+
+<section id="limits">
+  <h2>Limits</h2>
+  <p class="note">A green gate is evidence about the checks that ran, not proof of correctness. What the kit does not do yet:</p>
+  <ul class="list plain">
+{{LIMITS}}
+  </ul>
+  <p class="links"><a href="/kit/docs/GAPS.md">Full gap list</a></p>
+</section>
+
+<section id="standard">
+  <h2>The standard</h2>
+  <details class="prose-wrap">
+    <summary>Read STANDARD.md</summary>
+    <article class="prose">
+{{STANDARD}}
+    </article>
+  </details>
+  <details class="tree">
+    <summary>Files in the kit ({{FILECOUNT}})</summary>
+    <ul>
+{{TREE}}
+    </ul>
+  </details>
+</section>
+</main>
+
+<footer class="foot wrap">
+  <p>Invincible {{VERSION}} combines the CREED <code>eng</code> kit with the agentic engineering standard. Ideas drawn from T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight; not a claim that those projects implement every practice here.</p>
+  <p class="links"><a href="/llms.txt">llms.txt</a><a href="/STANDARD.md">STANDARD.md</a><a href="/kit/CHANGELOG.md">Changelog</a><a href="/invincible-kit.tar.gz">Kit</a></p>
+</footer>
+</body>
+</html>

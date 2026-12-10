@@ -1,0 +1,17 @@
+{
+  "name": "invincible-run",
+  "main": "worker.mjs",
+  "compatibility_date": "2026-12-01",
+  "workers_dev": false,
+  "observability": { "enabled": true },
+  "assets": {
+    "directory": "site",
+    "binding": "ASSETS",
+    "run_worker_first": true,
+    "not_found_handling": "404-page"
+  },
+  "routes": [
+    { "pattern": "invincible.run", "custom_domain": true },
+    { "pattern": "www.invincible.run", "custom_domain": true }
+  ]
+}

@@ -1,0 +1,11 @@
+{
+  "name": "invincible-framework",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node scripts/build.mjs",
+    "test": "make -C kit check && node scripts/build.mjs && sh scripts/test-install.sh",
+    "dev": "node scripts/build.mjs && npx -y wrangler@4.172.1 dev",
+    "deploy": "node scripts/build.mjs && sh scripts/test-install.sh && npx -y wrangler@4.172.1 deploy && sh scripts/verify-live.sh"
+  }
+}

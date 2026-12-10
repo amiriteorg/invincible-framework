@@ -1,0 +1,186 @@
+#!/usr/bin/env node
+// Builds site/ (gitignored) from kit/ (the source of truth) and web/ (template, assets, installer).
+// Usage: node scripts/build.mjs
+import { readFileSync, writeFileSync, mkdirSync, readdirSync, statSync, rmSync, cpSync } from 'node:fs';
+import { join, dirname, relative } from 'node:path';
+import { execFileSync } from 'node:child_process';
+import { createHash } from 'node:crypto';
+import { fileURLToPath } from 'node:url';
+
+const root = join(dirname(fileURLToPath(import.meta.url)), '..');
+const kit = join(root, 'kit');
+const web = join(root, 'web');
+const out = join(root, 'site');
+const ORIGIN = 'https://invincible.run';
+
+const read = (p) => readFileSync(join(kit, p), 'utf8');
+const fail = (msg) => { console.error(`build: ${msg}`); process.exit(1); };
+const IGNORED = new Set(['.DS_Store', '__pycache__', '.pytest_cache']);
+
+function walk(dir) {
+  return readdirSync(dir).filter((n) => !IGNORED.has(n)).flatMap((name) => {
+    const p = join(dir, name);
+    return statSync(p).isDirectory() ? walk(p) : [p];
+  }).sort();
+}
+
+const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+const inline = (s) => esc(s)
+  .replace(/`([^`]+)`/g, '<code>$1</code>')
+  .replace(/\*\*([^*]+)\*\*/g, '<strong>$1</strong>')
+  .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, '<a href="$2">$1</a>')
+  .replace(/ -&gt; /g, ' → ');
+
+// Minimal Markdown for the subset the kit uses: headings, paragraphs, - and 1. lists.
+function md(src, { idPrefix = '' } = {}) {
+  const html = [];
+  let list = null;
+  const close = () => { if (list) { html.push(`</${list}>`); list = null; } };
+  for (const line of src.split('\n')) {
+    let m;
+    if ((m = line.match(/^(#{1,6}) (.*)$/))) {
+      close();
+      const level = Math.min(6, m[1].length + 1);
+      const id = idPrefix + m[2].toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+      html.push(`<h${level} id="${id}">${inline(m[2])}</h${level}>`);
+    } else if ((m = line.match(/^- (.*)$/))) {
+      if (list !== 'ul') { close(); html.push('<ul>'); list = 'ul'; }
+      html.push(`<li>${inline(m[1])}</li>`);
+    } else if ((m = line.match(/^\d+\. (.*)$/))) {
+      if (list !== 'ol') { close(); html.push('<ol>'); list = 'ol'; }
+      html.push(`<li>${inline(m[1])}</li>`);
+    } else if (line.trim() === '') {
+      close();
+    } else {
+      close();
+      html.push(`<p>${inline(line)}</p>`);
+    }
+  }
+  close();
+  return html.join('\n');
+}
+
+// Body of a "## Heading" section (up to the next "## " or end of file).
+function section(src, heading) {
+  const lines = src.split('\n');
+  const start = lines.indexOf(`## ${heading}`);
+  if (start < 0) fail(`section "${heading}" not found`);
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((l) => l.startsWith('## '));
+  return (end < 0 ? rest : rest.slice(0, end)).join('\n').trim();
+}
+const items = (body, re) => body.split('\n').map((l) => l.match(re)).filter(Boolean).map((m) => m[1]);
+// Join Markdown list items that wrap onto indented continuation lines.
+const unwrap = (body) => body.replace(/\n {2,}(?=\S)/g, ' ');
+
+const version = read('VERSION').trim();
+const standard = read('STANDARD.md');
+const manual = read('README.agents.md');
+const gaps = read('docs/GAPS.md');
+const contract = read('references/harness-contract.md');
+
+const rules = items(section(standard, 'Non-negotiable rules'), /^- (.*)$/);
+const lifecycle = items(section(standard, 'Task lifecycle'), /^\d+\. (.*)$/);
+const commands = section(manual, 'Commands').split('\n')
+  .filter((l) => l.startsWith('| `'))
+  .map((l) => l.split(/(?<!\\)\|/).slice(1, -1).map((c) => c.trim()));
+const limits = items(unwrap(section(gaps, 'Not implemented / not verified')), /^\d+\. \*\*(.+?)\*\*/);
+const skills = readdirSync(join(kit, 'skills')).filter((n) => !IGNORED.has(n)).sort().map((dir) => {
+  const src = read(`skills/${dir}/SKILL.md`);
+  const name = src.match(/^name: (.*)$/m)?.[1];
+  const description = src.match(/^description: (.*)$/m)?.[1];
+  if (name !== dir || !description) fail(`skill ${dir} has bad frontmatter`);
+  return { name, summary: description.split(/(?<=\.) /)[0], path: `skills/${dir}/SKILL.md` };
+});
+
+if (rules.length < 8 || lifecycle.length !== 10 || commands.length < 10 || skills.length < 17 || limits.length < 10) {
+  fail(`unexpected kit shape: rules=${rules.length} lifecycle=${lifecycle.length} commands=${commands.length} skills=${skills.length} limits=${limits.length}`);
+}
+
+const agentRows = section(contract, 'Support today').split('\n')
+  .filter((l) => l.startsWith('|') && !/^\|\s*-/.test(l))
+  .map((l) => l.split('|').slice(1, -1).map((c) => c.trim()));
+if (agentRows.length < 6) fail(`harness table has ${agentRows.length} rows`);
+
+const kitFiles = walk(kit).map((p) => relative(kit, p));
+const ruleTitle = (r) => r.match(/^.*?\.(?=\s|$)/)[0].slice(0, -1);
+const ruleRest = (r) => r.slice(ruleTitle(r).length + 1).trim();
+
+const blocks = {
+  VERSION: esc(version),
+  FILECOUNT: String(kitFiles.length),
+  SKILLCOUNT: String(skills.length),
+  RULES: rules.map((r) => `<li><strong>${inline(ruleTitle(r))}.</strong>${ruleRest(r) ? ` ${inline(ruleRest(r))}` : ''}</li>`).join('\n'),
+  LIFECYCLE: lifecycle.map((s) => `<li>${inline(s)}</li>`).join('\n'),
+  COMMANDS: commands.map(([cmd, purpose]) => `<div><dt>${inline(cmd)}</dt><dd>${inline(purpose)}</dd></div>`).join('\n'),
+  SKILLS: skills.map((s) => `<div><dt><a href="/kit/${s.path}">${esc(s.name)}</a></dt><dd>${inline(s.summary)}</dd></div>`).join('\n'),
+  AGENTS: (() => {
+    const [head, ...rows] = agentRows;
+    return `<table><thead><tr>${head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead><tbody>`
+      + rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join('')}</tr>`).join('')
+      + '</tbody></table>';
+  })(),
+  LIMITS: limits.map((l) => `<li>${inline(l.replace(/\.$/, ''))}</li>`).join('\n'),
+  STANDARD: md(standard.split('\n').slice(1).join('\n'), { idPrefix: 'std-' }),
+  TREE: kitFiles.map((p) => `<li><a href="/kit/${p}">${esc(p)}</a></li>`).join('\n'),
+};
+
+let page = readFileSync(join(web, 'index.html'), 'utf8');
+page = page.replace(/\{\{([A-Z]+)\}\}/g, (_, k) => (k in blocks ? blocks[k] : fail(`unknown placeholder ${k}`)));
+
+rmSync(out, { recursive: true, force: true });
+mkdirSync(out, { recursive: true });
+cpSync(join(web, 'assets'), join(out, 'assets'), { recursive: true });
+writeFileSync(join(out, 'index.html'), page);
+cpSync(join(web, '404.html'), join(out, '404.html'));
+cpSync(join(web, 'install.sh'), join(out, 'install'));
+for (const p of kitFiles) cpSync(join(kit, p), join(out, 'kit', p));
+writeFileSync(join(out, 'AGENTS.md'), standard);
+writeFileSync(join(out, 'STANDARD.md'), standard);
+
+// Archives: one staged tree, fixed mtimes, sorted entries, no owner names, gzip without a timestamp,
+// so the same kit produces the same bytes and the published checksum stays stable.
+const stageRoot = join(out, '.stage');
+const stage = join(stageRoot, 'invincible-kit');
+for (const p of kitFiles) cpSync(join(kit, p), join(stage, p));
+const staged = walk(stageRoot);
+for (const p of staged) execFileSync('touch', ['-t', '202601010000', p]);
+const entries = staged.map((p) => relative(stageRoot, p));
+const tar = execFileSync('tar', ['--format', 'ustar', '--uid', '0', '--gid', '0', '--uname', '', '--gname', '', '-cf', '-', ...entries], { cwd: stageRoot, maxBuffer: 64 << 20 });
+const tgz = execFileSync('gzip', ['-n', '-9'], { input: tar, maxBuffer: 64 << 20 });
+writeFileSync(join(out, 'invincible-kit.tar.gz'), tgz);
+const digest = createHash('sha256').update(tgz).digest('hex');
+writeFileSync(join(out, 'invincible-kit.tar.gz.sha256'), `${digest}  invincible-kit.tar.gz\n`);
+execFileSync('zip', ['-X', '-q', join(out, 'invincible-kit.zip'), ...entries], { cwd: stageRoot });
+rmSync(stageRoot, { recursive: true, force: true });
+
+writeFileSync(join(out, 'llms.txt'), [
+  '# Invincible',
+  '',
+  `> The engineering standard and control kit for coding agents (version ${version}): a standard every agent follows, the \`eng\` CLI that records hash-chained evidence, ${skills.length} task skills, git and Claude Code guard hooks, and a pinned CI gate.`,
+  '',
+  `Install into the current repository: \`curl -fsSL ${ORIGIN}/install | sh\``,
+  '',
+  '## Start here',
+  '',
+  `- [STANDARD.md](${ORIGIN}/STANDARD.md): the standard; installed at .agents/STANDARD.md`,
+  `- [Operation manual](${ORIGIN}/kit/README.agents.md): commands, evidence, worktrees, release checks`,
+  `- [Change lifecycle](${ORIGIN}/kit/references/change-lifecycle.md)`,
+  `- [Known gaps](${ORIGIN}/kit/docs/GAPS.md): what the kit does not verify`,
+  '',
+  '## Skills',
+  '',
+  ...skills.map((s) => `- [${s.name}](${ORIGIN}/kit/${s.path}): ${s.summary}`),
+  '',
+  '## Downloads',
+  '',
+  `- [invincible-kit.tar.gz](${ORIGIN}/invincible-kit.tar.gz) (sha256 ${digest})`,
+  `- [invincible-kit.zip](${ORIGIN}/invincible-kit.zip)`,
+  '',
+  '## All kit files',
+  '',
+  ...kitFiles.map((p) => `- [${p}](${ORIGIN}/kit/${p})`),
+  '',
+].join('\n'));
+
+console.log(`build: wrote site/ (kit ${version}, ${kitFiles.length} files, sha256 ${digest.slice(0, 12)})`);

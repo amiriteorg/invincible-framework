@@ -1,0 +1,75 @@
+#!/bin/sh
+# Install or upgrade the Invincible kit in a repository:
+#
+#   curl -fsSL https://invincible.run/install | sh
+#   curl -fsSL https://invincible.run/install | sh -s -- --target ../app --hooks --ci --agents claude,codex,gemini --stop-gate
+#
+#   --target <dir>   repository to install into (default: the current directory)
+#   --hooks          set core.hooksPath to .agents/hooks (pre-commit guard, pre-push fast gate)
+#   --ci             add .github/workflows/agent-verify.yml if absent
+#   --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode (comma-separated)
+#   --guard <list>   same as --agents
+#   --stop-gate      with --guard: agents cannot finish until evidence covers their changes
+#   --claude-guard   same as --guard claude
+#   --force          overwrite kit-owned config (never AGENTS.md content or guard-allow.txt)
+#
+# The kit is downloaded with its SHA-256 and checked before anything is written. Both come from
+# the same origin, so the check catches corruption and truncation, not a compromised server; to
+# review first, download https://invincible.run/invincible-kit.tar.gz and run its install.sh.
+# Needs sh, curl or wget, tar, python3 and git. Writes only inside the target repository.
+set -eu
+
+BASE=${INVINCIBLE_BASE:-https://invincible.run}
+TARGET=.
+PASS=""
+
+fail() { echo "invincible: $*" >&2; exit 1; }
+
+while [ $# -gt 0 ]; do
+  case "$1" in
+    --target) [ $# -ge 2 ] || fail "--target needs a directory"; TARGET=$2; shift 2 ;;
+    --hooks|--ci|--claude-guard|--stop-gate|--force) PASS="$PASS $1"; shift ;;
+    --agents|--guard)
+      [ $# -ge 2 ] || fail "$1 needs a list such as claude,codex,gemini"
+      case "$2" in *[!a-z,]*|'') fail "$1 takes agent names: claude,codex,gemini,goose,agy,opencode" ;; esac
+      PASS="$PASS --agents $2"; shift 2 ;;
+    -h|--help) echo "usage: sh -s -- [--target <dir>] [--hooks] [--ci] [--agents <list>] [--stop-gate] [--force]"; exit 0 ;;
+    *) fail "unknown argument: $1" ;;
+  esac
+done
+
+[ -d "$TARGET" ] || fail "no such directory: $TARGET"
+for tool in tar python3 git; do
+  command -v "$tool" >/dev/null 2>&1 || fail "$tool is required"
+done
+
+if command -v curl >/dev/null 2>&1; then
+  fetch() { curl -fsSL --proto '=https' --tlsv1.2 -o "$2" "$1"; }
+elif command -v wget >/dev/null 2>&1; then
+  fetch() { wget -q -O "$2" "$1"; }
+else
+  fail "curl or wget is required"
+fi
+
+if command -v sha256sum >/dev/null 2>&1; then
+  sha256() { sha256sum "$1" | cut -d' ' -f1; }
+elif command -v shasum >/dev/null 2>&1; then
+  sha256() { shasum -a 256 "$1" | cut -d' ' -f1; }
+else
+  fail "sha256sum or shasum is required"
+fi
+
+TMP=$(mktemp -d "${TMPDIR:-/tmp}/invincible.XXXXXX")
+trap 'rm -rf "$TMP"' EXIT INT TERM
+
+fetch "$BASE/invincible-kit.tar.gz" "$TMP/kit.tar.gz" || fail "download failed: $BASE/invincible-kit.tar.gz"
+fetch "$BASE/invincible-kit.tar.gz.sha256" "$TMP/kit.sha256" || fail "download failed: checksum"
+expected=$(cut -d' ' -f1 < "$TMP/kit.sha256")
+actual=$(sha256 "$TMP/kit.tar.gz")
+[ -n "$expected" ] && [ "$expected" = "$actual" ] || fail "checksum mismatch (expected $expected, got $actual); nothing was installed"
+
+tar -xzf "$TMP/kit.tar.gz" -C "$TMP"
+[ -f "$TMP/invincible-kit/install.sh" ] || fail "archive has no invincible-kit/install.sh"
+
+# shellcheck disable=SC2086
+sh "$TMP/invincible-kit/install.sh" --target "$TARGET" $PASS
