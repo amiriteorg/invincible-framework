@@ -155,7 +155,10 @@ not publish, sign or deploy; human approval remains required. `--require-sbom` a
 predicate: the artifacts and their digests as subjects, the commit, version and builder, and the
 evidence the release relied on. It is unsigned; sign it in CI (for example
 `cosign attest-blob --predicate <predicate.json> --type slsaprovenance1 <artifact>` with keyless OIDC).
-Anyone can then check artifacts against it:
+`.agents/ci/release-attest.yml` is a release workflow template that does this on a version tag: full
+gate, build (a step that fails until the repository fills it in), `release-check --attest`, keyless
+cosign signing, signature verification against the workflow's own identity, and upload. Anyone can
+then check artifacts against the statement:
 
 ```sh
 ./.agents/bin/eng provenance verify dist/provenance.intoto.json dist/app.tar.gz

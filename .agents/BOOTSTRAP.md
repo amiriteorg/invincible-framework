@@ -37,6 +37,11 @@ stack (for example `apple-platforms`, `android-platform`, `web-platform`, `backe
 
 ## 5. Check the agent wiring
 
+If the repository formats or lints JSON or Markdown, run its formatter on the files the installer
+wrote (`.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json`, `CLAUDE.md`) before the
+gate: the installer cannot know the house style, and a lint failure there is yours to fix, not a
+reason to loosen the linter.
+
 The installer wired the agents it found (`--agents`). Confirm the files it reported exist
 (`CLAUDE.md`, `.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json`, ...). Tell the user
 that two agents ignore a repository's hooks until it is trusted: Codex disables project-local

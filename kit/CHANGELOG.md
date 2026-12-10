@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.6.0 — 2026-12-10
+
+- **Signed provenance in CI.** `ci/release-attest.yml`: on a version tag, full gate, build (fails until
+  filled in), `release-check --attest`, keyless cosign signing (`attest-blob`, GitHub OIDC), signature
+  verification against the workflow identity, `eng provenance verify`, upload. Actions pinned by SHA;
+  actionlint and zizmor clean.
+- **CI hardening.** `ci/agent-verify.yml` no longer persists checkout credentials
+  (`persist-credentials: false`, zizmor `artipacked`).
+- **Bootstrap.** Format the config files the installer wrote with the repository's own formatter.
+
 ## 1.5.4 — 2026-12-10
 
 - **Guard: command substitutions are commands.** `$(...)` and backtick bodies are checked on their

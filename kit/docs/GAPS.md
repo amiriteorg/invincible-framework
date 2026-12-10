@@ -33,10 +33,10 @@ not a proof of correctness or security.
    invisible to the walk because the parent repository ignores `.worktrees/` — is still scanned;
    inside such a checkout, inputs outside the enumerated lockfile set (SBOMs, `pom.xml`,
    `bun.lock`) remain unscanned until the work is integrated into the primary checkout.
-6. **Artifact security.** `release-check --attest` writes an in-toto v1 / SLSA provenance v1 statement
-   and `eng provenance verify` checks artifacts against its digests, but the kit does not sign it,
-   generate an SBOM or scan containers. Signing (for example `cosign attest-blob` with keyless OIDC
-   in GitHub Actions) belongs in the release workflow and has not been exercised here.
+6. **Artifact security.** `release-check --attest` writes an in-toto v1 / SLSA provenance v1 statement,
+   `eng provenance verify` checks artifacts against it, and `ci/release-attest.yml` signs it keyless
+   with cosign and verifies the signature in CI. That workflow passes actionlint, zizmor and the kit's
+   own audits but has not run in a real release yet. No SBOM generation or container scanning.
 7. **Performance baselines.** `eng perf-check` compares measured JSON metrics with an accepted
    baseline and `release-check` refuses a regression; no benchmark harness is bundled, so each
    repository must produce the metrics. The gate has not yet been exercised on a real release.
@@ -84,6 +84,6 @@ not a proof of correctness or security.
 
 1. **Live harness tests.** Fire each agent's hooks inside the real CLI on a scratch repository, in CI.
 2. **OpenCode guard plugin** once its v2 plugin API is confirmed.
-3. **Signed provenance.** A release workflow template that signs the statement with cosign and verifies it.
+3. **Exercise signed provenance** in a real tagged release of a repository using `ci/release-attest.yml`.
 4. **Tree-sitter or SCIP indexing** for exact references in `eng impact` and `eng map`.
 5. **Real-repository eval tasks** from historical bugs, with hidden tests.
