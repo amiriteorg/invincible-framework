@@ -43,6 +43,21 @@ class ExitCodeHarnessTests(unittest.TestCase):
         ok = "*** Begin Patch\n*** Update File: src/a.py\n@@\n-x\n+y\n*** End Patch\n"
         self.assertAllowed({"tool_name": "apply_patch", "tool_input": {"input": ok}}, "codex")
 
+    def test_codex_patch_without_the_word_apply_patch(self):
+        # Codex sends the patch body itself as tool_input.command (amity#23 review).
+        cfg = "*** Begin Patch\n*** Update File: .agents/engineering.json\n@@\n-a\n+b\n*** End Patch\n"
+        self.assertDenied({"tool_name": "apply_patch", "tool_input": {"command": cfg}}, "codex")  # ask -> deny
+        res = call({"tool_name": "apply_patch", "tool_input": {"command": cfg}}, "codex",
+                   env={**os.environ, "INVINCIBLE_GUARD_ASK": "allow"})
+        self.assertEqual(res.returncode, 0, res.stderr)
+        ev = f"*** Begin Patch\n*** Add File: {EVIDENCE_FILE}\n+{{}}\n*** End Patch\n"
+        self.assertDenied({"tool_name": "apply_patch", "tool_input": {"command": ev}}, "codex")
+
+    def test_the_word_apply_patch_does_not_disable_shell_checks(self):
+        self.assertDenied({"tool_name": "run_shell_command", "tool_input": {"command": "echo apply_patch; git add -A"}}, "gemini")
+        heredoc = f"apply_patch <<'EOF'\n*** Begin Patch\n*** Update File: src/a.py\n@@\n-x\n+y\n*** End Patch\nEOF\ngit add -A"
+        self.assertDenied({"tool_name": "shell", "tool_input": {"command": heredoc}}, "codex")
+
     def test_gemini_shell_and_write(self):
         self.assertDenied({"tool_name": "run_shell_command", "tool_input": {"command": "git commit --no-verify -m x"}}, "gemini")
         self.assertDenied({"tool_name": "write_file", "tool_input": {"file_path": EVIDENCE_FILE, "content": "{}"}}, "gemini")
@@ -70,6 +85,22 @@ class ExitCodeHarnessTests(unittest.TestCase):
         self.assertEqual(call(None, "codex", raw="[1, 2]").returncode, 0)
         closed = call(None, "codex", {"INVINCIBLE_GUARD_FAIL": "closed"}, raw="garbage")
         self.assertEqual(closed.returncode, 2)
+
+
+class StrictestDecisionTests(unittest.TestCase):
+    """A deny anywhere on the line wins over an ask earlier on it (amity#23 review)."""
+
+    def setUp(self):
+        sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "agent-hooks"))
+        import guard
+        self.guard = guard
+
+    def test_deny_after_ask_is_deny(self):
+        self.assertEqual(self.guard.check_bash("git stash; git commit --no-verify -m x")[0], "deny")
+        self.assertEqual(self.guard.check_bash("git reset --hard && git add -A")[0], "deny")
+        self.assertEqual(self.guard.check_bash("git stash")[0], "ask")
+        self.assertEqual(self.guard.check_bash("git stash; ls")[0], "ask")
+        self.assertEqual(self.guard.check_bash("ls; pwd")[0], None)
 
 
 class HeredocTests(unittest.TestCase):

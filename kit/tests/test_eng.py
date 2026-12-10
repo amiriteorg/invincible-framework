@@ -889,6 +889,48 @@ class FreshEvidenceTests(EngTestCase):
         self.repo.write("src/lib.py", "def add(a, b):\n    return b + a\n")
         self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 1)
 
+    def with_remote(self):
+        bare = self.tmp.parent / f"{self.tmp.name}-origin.git"
+        subprocess.run(["git", "init", "-q", "--bare", str(bare)], check=True)
+        self.addCleanup(shutil.rmtree, bare, ignore_errors=True)
+        self.repo.git("remote", "add", "origin", str(bare))
+        self.repo.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        self.repo.git("fetch", "-q", "origin")
+
+    def test_committing_unverified_work_does_not_pass_the_stop_gate(self):
+        # amity#23 review: a clean tree used to pass even when the agent had committed unverified edits.
+        self.init_basic()
+        self.with_remote()
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 0)  # HEAD is on the remote
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 1\n")
+        self.repo.git("commit", "-qam", "unverified")
+        stale = eng(self.tmp, "evidence", "fresh", "--hook")
+        self.assertEqual(stale.returncode, 2)
+        self.assertIn("local commit", stale.stderr)
+        self.repo.git("push", "-q", "origin", "HEAD:refs/heads/main")
+        self.repo.git("fetch", "-q", "origin")
+        self.assertEqual(eng(self.tmp, "evidence", "fresh").returncode, 0)  # shared now; CI owns it
+
+    def test_verify_then_commit_stays_fresh(self):
+        self.init_basic()
+        self.with_remote()
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 2\n")
+        self.repo.write("src/new.py", "N = 1\n")
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "fast").returncode, 0)
+        self.repo.git("add", "src/lib.py", "src/new.py")
+        self.repo.git("commit", "-qm", "verified")
+        res = eng(self.tmp, "evidence", "fresh", "--hook")
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 3\n")
+        self.repo.git("commit", "-qam", "changed after verify")
+        self.assertEqual(eng(self.tmp, "evidence", "fresh", "--hook").returncode, 2)
+
+    def test_without_a_remote_a_clean_tree_passes(self):
+        self.init_basic()
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a + b + 4\n")
+        self.repo.git("commit", "-qam", "local")
+        self.assertEqual(eng(self.tmp, "evidence", "fresh", "--hook").returncode, 0)
+
     def test_untracked_file_content_counts(self):
         self.init_basic()
         self.repo.write("src/new.py", "X = 1\n")

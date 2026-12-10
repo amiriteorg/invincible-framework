@@ -42,8 +42,10 @@ errors to show the model before it continues.
 
 Before ending a turn in which files changed, run `./.agents/bin/eng evidence fresh --hook`:
 
-- exit 0: a verification record (pass or fail) covers the exact current working tree, or the tree
-  is clean; the agent may finish and must report that record's result;
+- exit 0: a verification record (pass or fail) covers the exact current content, or the tree is
+  clean and HEAD is on a remote (or there is no remote). The agent may finish and must report that
+  record's result. Records are matched by file content (git blob ids), so verifying and then
+  committing still counts; committing unverified work does not;
 - exit 2: no evidence covers the current changes; feed stderr back to the model as the next
   instruction (it says which `eng verify` to run). Running verify always makes the state fresh, so
   this cannot loop unless `eng` itself fails.

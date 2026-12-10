@@ -1,5 +1,28 @@
 # Changelog
 
+## 1.16.0 — 2026-12-10
+
+Fixes for four bugs that CodeRabbit found while reviewing the rollout to amity (wckdboy/amity#23).
+Each fix comes with a test that failed before it and passes after.
+
+- **A deny later on the line beats an earlier ask.** `git stash; git commit --no-verify` used to ask
+  once; if the user confirmed, the forbidden commit ran. Every command on the line is now checked,
+  and the strictest decision wins.
+- **Codex patches are checked by their content, not by a keyword.** Codex sends a patch's text, which
+  starts `*** Begin Patch`, without the word `apply_patch`. Its file paths were never extracted, so
+  edits to `engineering.json` skipped the owner-review prompt.
+- **The word `apply_patch` no longer turns off the shell checks.** `echo apply_patch; git add -A`
+  used to pass. Shell commands are always checked; only a bare patch body is treated as file content.
+- **The stop gate no longer passes unverified commits.** A clean tree used to pass even when the
+  agent had committed unverified edits. Now any commit that is not yet on a remote needs a record
+  covering it.
+  - Records are matched by a content fingerprint built from git blob ids, so verifying and then
+    committing still counts.
+  - A clean tree whose HEAD is on a remote still passes, as does any clean tree in a repo with no
+    remote.
+- **`sh()` can pass input.** It accepted `input_text` but never opened a stdin pipe, so a command
+  reading stdin hung. Nothing had used that path before.
+
 ## 1.15.0 — 2026-12-10
 
 - **Signed evidence.** `eng evidence sign` signs a record with an SSH key (`ssh-keygen -Y sign`, in the

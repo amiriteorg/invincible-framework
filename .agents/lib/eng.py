@@ -87,6 +87,7 @@ def sh(cmd, cwd=None, timeout=None, env=None, shell=False, input_text=None):
             cmd,
             cwd=str(cwd) if cwd else None,
             shell=shell,
+            stdin=subprocess.PIPE if input_text is not None else None,
             stdout=subprocess.PIPE,
             stderr=subprocess.PIPE,
             text=True,
@@ -1343,7 +1344,54 @@ def git_snapshot(root):
         path = Path(root) / name
         contents.append([name, sha256_file(path) if path.is_file() else None])
     info["untracked_content_sha256"] = hash_obj(contents)
+    info["content_sha256"] = content_sha256(root, untracked_files)
     return info
+
+
+def content_sha256(root, untracked_files):
+    """A hash of every file's git blob id. The same bytes give the same value whether they are committed,
+    staged or only in the working tree, so evidence taken before a commit still covers the commit.
+    None when it cannot be computed (the older state keys still apply)."""
+    import hashlib
+    listed = git(root, "ls-files", "-s", "-z")
+    changed = git(root, "diff", "--name-only", "-z")
+    if not (listed.ok and changed.ok):
+        return None
+    blobs = {}
+    for item in listed.out.split("\0"):
+        if "\t" in item:
+            meta, path = item.split("\t", 1)
+            blobs[path] = meta.split()[1]
+    to_hash = []
+    for path in [p for p in changed.out.split("\0") if p] + list(untracked_files):
+        full = Path(root) / path
+        if full.is_symlink():
+            target = os.readlink(full).encode()
+            blobs[path] = hashlib.sha1(b"blob %d\0" % len(target) + target).hexdigest()
+        elif full.is_file():
+            if "\n" in path:
+                return None
+            to_hash.append(path)
+        else:
+            blobs.pop(path, None)
+    if to_hash:
+        res = sh(["git", "-C", str(root), "hash-object", "--stdin-paths"], timeout=120,
+                 env={"GIT_OPTIONAL_LOCKS": "0"}, input_text="\n".join(to_hash) + "\n")
+        ids = res.out.split()
+        if not res.ok or len(ids) != len(to_hash):
+            return None
+        blobs.update(zip(to_hash, ids))
+    return hash_obj(sorted(blobs.items()))
+
+
+def unpushed_commits(root):
+    """How many commits HEAD has that no remote-tracking branch contains; 0 when there are no remotes
+    (nothing to compare against) or HEAD is shared."""
+    remotes = git(root, "remote")
+    if not remotes.ok or not remotes.out.strip():
+        return 0
+    res = git(root, "rev-list", "--count", "HEAD", "--not", "--remotes")
+    return int(res.out.strip()) if res.ok and res.out.strip().isdigit() else 0
 
 
 STATE_KEYS = ("head", "diff_sha256", "untracked_sha256", "untracked_content_sha256")
@@ -1376,6 +1424,8 @@ def evidence_for_state(root, snapshot):
     """The newest intact record whose final git state equals `snapshot`, whatever its verdict."""
     for record in evidence_records(root):
         state = record.get("git") or {}
+        if state.get("content_sha256") and state.get("content_sha256") == snapshot.get("content_sha256"):
+            return record
         if all(state.get(k) == snapshot.get(k) for k in STATE_KEYS if k != "untracked_content_sha256") \
                 and state.get("untracked_content_sha256") in (None, snapshot.get("untracked_content_sha256")) \
                 and "untracked_content_sha256" in state:
@@ -1598,15 +1648,18 @@ def cmd_evidence(args):
             print("eng evidence: not a git repository; freshness cannot be checked", file=sys.stderr)
             return 2 if args.hook else 1
         dirty = bool(snap.get("changed"))
-        if not dirty and not args.require_head:
-            print("eng evidence: fresh (clean working tree)")
+        local = 0 if dirty or args.require_head else unpushed_commits(root)
+        if not dirty and not args.require_head and not local:
+            print("eng evidence: fresh (clean working tree, HEAD is on a remote or there is no remote)")
             return 0
         record = evidence_for_state(root, snap)
         if record:
             verdict = (record.get("verdict") or {}).get("status")
             print(f"eng evidence: fresh — {record['id']} ({record.get('profile')}, {verdict}) matches the current state")
             return 0
-        what = "uncommitted changes" if dirty else f"HEAD {str(snap.get('head'))[:12]}"
+        what = ("uncommitted changes" if dirty else
+                f"{local} local commit(s) not on any remote (HEAD {str(snap.get('head'))[:12]})" if local else
+                f"HEAD {str(snap.get('head'))[:12]}")
         reason = (f"No evidence covers the current {what}. Run ./.agents/bin/eng verify --profile fast "
                   "(--profile full for shared interfaces, security, persistence, CI or releases) and report "
                   "its result, pass or fail, before finishing.")

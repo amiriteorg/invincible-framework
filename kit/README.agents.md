@@ -65,7 +65,7 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng worktree create/list/remove` | Isolated `.worktrees/<name>` with an owner record. |
 | `eng evidence verify/list/show` | Recompute hashes and check the evidence chain. `--allowed-signers F [--require-signed]` also checks signatures. |
 | `eng evidence sign [id] [--key K]` | Sign a record (default: the latest) with an SSH key, as git signs commits. |
-| `eng evidence fresh [--hook]` | Does a record (any verdict) cover the exact current tree? The stop gate. |
+| `eng evidence fresh [--hook]` | The stop gate. Uncommitted changes, or commits that aren't on any remote yet, need a record (any verdict) covering exactly those bytes. Records are matched by content, so verifying and then committing still counts. A clean tree whose HEAD is on a remote passes, and so does any clean tree when there is no remote. |
 | `eng mutate <file> --test <cmd>` | Mutation testing for Python and the C family (JS/TS, Go, Rust, Swift, Kotlin, Java, C#, C/C++): change the code in small ways; survivors are behavior no test notices. |
 | `eng task check <TASK.md> [--run]` | Every acceptance criterion names a check; `--run` executes them. |
 | `eng map [--tokens N] [--focus F] [--base REF]` | Aider-style ranked repo map: files by PageRank over cross-file references, with signatures. |
