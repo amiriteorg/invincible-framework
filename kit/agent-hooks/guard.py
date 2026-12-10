@@ -25,7 +25,6 @@ import sys
 # .eng-evidence is where eng writes when .agents/ is read-only (Codex's workspace sandbox).
 EVIDENCE = re.compile(r"(^|/)(\.agents/evidence|\.eng-evidence)(/|$)")
 GATE_CONFIG = re.compile(r"(^|/)\.agents/engineering\.json$")
-SEPARATORS = re.compile(r"\|\||&&|;|\||\n")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 READ_ONLY_COMMANDS = ("cat", "ls", "head", "tail", "less", "grep", "rg", "find", "wc", "eng",
                       "./.agents/bin/eng", ".agents/bin/eng")
@@ -46,8 +45,42 @@ def strip_heredocs(command):
     return "\n".join(out)
 
 
+def split_commands(command):
+    """Split on ; && || | and newlines, but only outside quotes: a quoted commit message or echo
+    argument is one argument, not a list of commands."""
+    parts, buf, quote, i = [], [], None, 0
+    while i < len(command):
+        ch = command[i]
+        if quote:
+            buf.append(ch)
+            if ch == "\\" and quote == '"' and i + 1 < len(command):
+                buf.append(command[i + 1])
+                i += 1
+            elif ch == quote:
+                quote = None
+        elif ch in ("'", '"'):
+            quote = ch
+            buf.append(ch)
+        elif ch == "\\" and i + 1 < len(command):
+            buf.append(ch)
+            buf.append(command[i + 1])
+            i += 1
+        elif command.startswith(("&&", "||"), i):
+            parts.append("".join(buf))
+            buf = []
+            i += 1
+        elif ch in ";|\n":
+            parts.append("".join(buf))
+            buf = []
+        else:
+            buf.append(ch)
+        i += 1
+    parts.append("".join(buf))
+    return parts
+
+
 def segments(command):
-    for part in SEPARATORS.split(command):
+    for part in split_commands(command):
         try:
             words = shlex.split(part, posix=True)
         except ValueError:

@@ -84,6 +84,16 @@ class HeredocTests(unittest.TestCase):
     def test_redirect_into_evidence_with_heredoc_is_denied(self):
         self.assertEqual(self.decision(f"cat > {EVIDENCE_FILE} <<EOF\n{{}}\nEOF"), "deny")
 
+    def test_quoted_text_is_one_argument_not_commands(self):
+        fallback = ".eng-" + "evidence"
+        message = f'git commit -q -m "fix: walk skips {fallback}; and more\n{fallback}; details"'
+        self.assertIsNone(self.decision(message))
+        self.assertIsNone(self.decision("echo 'a; git add -A; b'"))
+        # Real commands next to quoted text are still checked.
+        self.assertEqual(self.decision(f'echo "ok"; rm -rf {fallback}'), "deny")
+        self.assertEqual(self.decision('git commit -m "x" && git add -A'), "deny")
+        self.assertEqual(self.decision('git commit -m "a;b"\ngit add .'), "deny")
+
     def test_commands_after_heredoc_are_still_checked(self):
         self.assertEqual(self.decision("cat <<EOF > notes.txt\nhello\nEOF\ngit add -A"), "deny")
 

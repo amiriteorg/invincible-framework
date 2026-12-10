@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.5.2 — 2026-12-10
+
+- **Fix: the guard split quoted text into commands.** A multi-line `git commit -m "..."` that mentioned
+  the evidence folder was denied, because commands were split on `;` and newlines inside quotes. The
+  guard now splits only outside quotes; real commands next to quoted text are still checked.
+- **Fix, ported from CREED (283f79c): a copy without git rescanned earlier evidence.** The fallback
+  file walk now skips what a checkout's file list skips, including both evidence locations.
+- **`AGENTS.md` template: Work tracking** (CREED f7f04df). Name one tracker; every nontrivial task has
+  an item before work starts.
+
 ## 1.5.1 — 2026-12-10
 
 - **Fix: `eng verify` failed inside Codex's sandbox.** Codex's workspace sandbox denies writes to
