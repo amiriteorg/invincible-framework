@@ -21,6 +21,9 @@ Open `.agents/engineering.json`. The installer guessed `fast` and `full` command
   there (a pre-existing failure the user should know about) or comes from a wrong command (fix the
   command). Do not edit tests or loosen checks to get green.
 - For Apple projects the commands are `./.agents/bin/eng apple test --platform <p>`; run each once.
+  When the Xcode project or package is not at the repository root, pass `--project <path>.xcodeproj`
+  or `--workspace <path>.xcworkspace`, or keep the repository's own commands (for example
+  `swift test --package-path <dir>`).
 
 ## 3. Fill the charter
 

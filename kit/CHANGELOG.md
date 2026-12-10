@@ -1,5 +1,11 @@
 # Changelog
 
+## 1.16.1 — 2026-12-10
+
+- **BOOTSTRAP covers Apple projects outside the repository root.** Pass `--project` or `--workspace`, or
+  keep the repository's own commands. The old step failed in amity, where the package is in
+  `PhrenCore/` (reported in review of amity#23).
+
 ## 1.16.0 — 2026-12-10
 
 Fixes for four bugs that CodeRabbit found while reviewing the rollout to amity (wckdboy/amity#23).
