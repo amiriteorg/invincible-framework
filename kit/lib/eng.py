@@ -1493,6 +1493,44 @@ def _records_in(root, index):
     return out
 
 
+def release_evidence(root, head_sha, explicit_id=None):
+    """The newest record that can vouch for a release of HEAD, or None. It must be intact (content
+    hash and index hash agree), have the eng-evidence/v1 schema, live inside an evidence directory,
+    be a passing full run of exactly HEAD, and have run on a clean tree from start to finish: a record
+    of uncommitted bytes says nothing about the commit. (Hardening from WCKDai/platform, LAB-1.)"""
+    if explicit_id is not None and not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", explicit_id):
+        return None
+    for directory in evidence_dirs(root):
+        index = directory / "index.jsonl"
+        if not index.exists():
+            continue
+        base = directory.resolve()
+        for line in reversed(index.read_text(encoding="utf-8").splitlines()):
+            try:
+                entry = json.loads(line)
+                path = (Path(root) / entry["file"]).resolve()
+                if base not in path.parents:
+                    continue
+                if explicit_id is not None and (entry.get("id") != explicit_id or path.name != f"{explicit_id}.json"):
+                    continue
+                data = json.loads(path.read_text(encoding="utf-8"))
+            except (ValueError, KeyError, OSError, TypeError):
+                continue
+            if not isinstance(data, dict):
+                continue
+            claimed = data.pop("sha256", None)
+            if not claimed or claimed != hash_obj(data) or claimed != entry.get("sha256"):
+                continue
+            data["sha256"] = claimed
+            before, after = data.get("git_before") or {}, data.get("git") or {}
+            if (data.get("schema") == EVIDENCE_SCHEMA and data.get("profile") == "full"
+                    and (data.get("verdict") or {}).get("status") == "pass"
+                    and after.get("head") == head_sha and before.get("head") == head_sha
+                    and after.get("changed") is False and before.get("changed") is False):
+                return data
+    return None
+
+
 def evidence_for_state(root, snapshot):
     """The newest intact record whose final git state equals `snapshot`, whatever its verdict."""
     for record in evidence_records(root):
@@ -1977,36 +2015,7 @@ def release_check_data(root, args):
         else:
             check("rollback plan", False, "pass --rollback <file>")
 
-    evidence = None
-    if args.evidence:
-        candidate = evidence_dir(root) / f"{args.evidence}.json"
-        if candidate.exists():
-            try:
-                evidence = json.loads(candidate.read_text(encoding="utf-8"))
-            except json.JSONDecodeError:
-                evidence = None
-            if evidence and (evidence.get("git", {}).get("head") != head_sha
-                             or evidence.get("profile") != "full"
-                             or evidence.get("verdict", {}).get("status") != "pass"):
-                evidence = None
-    else:
-        index = evidence_dir(root) / "index.jsonl"
-        if index.exists():
-            for line in reversed([l for l in index.read_text(encoding="utf-8").splitlines() if l.strip()]):
-                try:
-                    entry = json.loads(line)
-                except json.JSONDecodeError:
-                    continue
-                candidate = root / entry["file"]
-                if not candidate.exists():
-                    continue
-                try:
-                    data = json.loads(candidate.read_text(encoding="utf-8"))
-                except json.JSONDecodeError:
-                    continue
-                if data.get("schema") == EVIDENCE_SCHEMA and data.get("git", {}).get("head") == head_sha and data.get("profile") == "full" and data.get("verdict", {}).get("status") == "pass":
-                    evidence = data
-                    break
+    evidence = release_evidence(root, head_sha, args.evidence)
     check("passing full evidence for HEAD", evidence is not None,
           evidence.get("id") if evidence else "run eng verify --profile full on this commit")
 

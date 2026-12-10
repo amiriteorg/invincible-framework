@@ -430,6 +430,49 @@ class ReleaseTests(EngTestCase):
         self.assertEqual(bad.returncode, 1)
         self.assertIn("dist/app.txt", bad.stdout)
 
+    # Hardening from WCKDai/platform's fork (LAB-1): only intact, clean, full, passing evidence of HEAD.
+    def release(self, *extra):
+        return eng(self.tmp, "release-check", "--version", "1.2.3", "--artifact", "dist/app.txt",
+                   "--notes", "notes.md", "--rollback", "rollback.md", *extra)
+
+    def test_release_evidence_must_be_intact_and_named_safely(self):
+        self.prepare_release()
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
+        record = next((self.tmp / ".agents" / "evidence").glob("*.json"))
+        self.assertEqual(self.release().returncode, 0)
+        self.assertEqual(self.release("--evidence", record.stem).returncode, 0)
+        self.assertEqual(self.release("--evidence", "../../outside").returncode, 1)
+        data = json.loads(record.read_text())
+        data["profile"] = "full"
+        data["commands"] = []  # an edit that keeps the claimed hash
+        record.write_text(json.dumps(data))
+        self.assertEqual(self.release().returncode, 1)
+        self.assertEqual(self.release("--evidence", record.stem).returncode, 1)
+
+    def test_index_entry_outside_the_evidence_directory_is_ignored(self):
+        self.prepare_release()
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
+        evidence = self.tmp / ".agents" / "evidence"
+        record = next(evidence.glob("*.json"))
+        outside = self.tmp.parent / f"{self.tmp.name}-planted.json"  # outside the repo: tree stays clean
+        self.addCleanup(lambda: outside.unlink(missing_ok=True))
+        outside.write_text(record.read_text())
+        index = evidence / "index.jsonl"
+        entry = json.loads(index.read_text().splitlines()[-1])
+        record.unlink()
+        entry["file"] = f"../{outside.name}"
+        index.write_text(json.dumps(entry) + "\n")
+        self.assertEqual(self.release().returncode, 1)
+
+    def test_evidence_of_uncommitted_bytes_cannot_release_the_commit(self):
+        self.prepare_release()
+        self.repo.write("src/lib.py", "def add(a, b):\n    return a - b\n")  # dirty during the run
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
+        self.repo.git("checkout", "--", "src/lib.py")  # clean afterwards; HEAD unchanged
+        res = self.release()
+        self.assertEqual(res.returncode, 1, res.stdout)
+        self.assertIn("passing full evidence for HEAD", res.stdout)
+
     def test_failed_release_writes_no_attestation(self):
         self.prepare_release()
         res = eng(self.tmp, "release-check", "--version", "1.2.3", "--artifact", "dist/app.txt",

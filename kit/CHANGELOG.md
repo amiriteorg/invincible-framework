@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.19.0 — 2026-12-10
+
+More hardening from WCKDai/platform's fork (LAB-1). `release-check` now trusts only a record that can
+vouch for the commit:
+
+- **Intact.** Its content hash and its index hash must agree. Before, a record edited after the fact
+  was still accepted.
+- **Valid schema.** It must have the `eng-evidence/v1` schema.
+- **Inside the evidence directory.** `--evidence ../../x` and index entries that point outside are
+  ignored.
+- **About the commit, not the working tree.** It must be a passing full run of exactly HEAD, on a tree
+  that was clean from start to finish. A record taken while uncommitted edits were present no longer
+  releases the commit after those edits are reverted.
+
 ## 1.18.0 — 2026-12-10
 
 Hardening carried over from WCKDai/platform's fork of the kit (LAB-1). Its test suite caught behaviour
