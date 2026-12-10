@@ -922,6 +922,41 @@ class HarnessHookTests(EngTestCase):
             self.assertEqual(res.returncode, 2, (path, res.stderr))
             self.assertIn("bad.py", res.stderr)
 
+    def fake_path(self, *clis):
+        bindir = self.tmp.parent / f"{self.tmp.name}-bin"
+        bindir.mkdir(exist_ok=True)
+        self.addCleanup(shutil.rmtree, bindir, ignore_errors=True)
+        for cli in clis:
+            (bindir / cli).write_text("#!/bin/sh\nexit 0\n")
+            (bindir / cli).chmod(0o755)
+        # Keep only system tools on PATH so the user's real agent CLIs don't leak into the test.
+        return {**os.environ, "PATH": f"{bindir}:/usr/bin:/bin:/usr/sbin:/sbin"}
+
+    def test_auto_wires_agents_found_on_path_or_in_repo(self):
+        self.repo.write("GEMINI.md", "rules\n")
+        env = self.fake_path("codex")
+        res = subprocess.run([str(KIT / "install.sh"), "--target", str(self.tmp), "--agents", "auto", "--stop-gate"],
+                             cwd=KIT, env=env, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue((self.tmp / ".codex" / "hooks.json").exists())
+        self.assertTrue((self.tmp / ".gemini" / "settings.json").exists())
+        self.assertFalse((self.tmp / "CLAUDE.md").exists(), "claude was neither installed nor configured")
+        self.assertIn("auto-detected", res.stdout)
+
+    def test_auto_with_nothing_found_wires_nothing(self):
+        env = self.fake_path()
+        res = subprocess.run([str(KIT / "install.sh"), "--target", str(self.tmp), "--agents", "auto"],
+                             cwd=KIT, env=env, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("no agents detected", res.stdout)
+        self.assertFalse((self.tmp / ".codex").exists())
+
+    def test_bootstrap_checklist_is_installed(self):
+        self.install()
+        text = (self.tmp / ".agents" / "BOOTSTRAP.md").read_text()
+        for step in ("eng doctor", "eng verify --profile fast", "AGENTS.md", "eng map"):
+            self.assertIn(step, text)
+
     def test_claude_guard_flag_is_an_alias(self):
         self.install("--claude-guard")
         self.assertIn("claude-guard.py", self.commands(".claude/settings.json", "PreToolUse")[0])

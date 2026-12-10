@@ -18,7 +18,7 @@ usage: install.sh --target <repo> [--hooks] [--ci] [--agents <list>] [--stop-gat
   --target <repo>  repository to install into (required)
   --hooks          set core.hooksPath to .agents/hooks
   --ci             install the standalone GitHub Actions workflow
-  --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode (comma-separated)
+  --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode or auto (comma-separated)
   --guard <list>   same as --agents
   --stop-gate      with --guard: agents cannot finish until evidence covers their changes
   --claude-guard   same as --guard claude
@@ -68,6 +68,7 @@ cp -R "$SELF/ci/." "$TARGET/.agents/ci/"
 cp -R "$SELF/templates/." "$TARGET/.agents/templates/"
 cp -R "$SELF/agent-hooks/." "$TARGET/.agents/agent-hooks/"
 cp "$SELF/STANDARD.md" "$TARGET/.agents/STANDARD.md"
+cp "$SELF/BOOTSTRAP.md" "$TARGET/.agents/BOOTSTRAP.md"
 chmod 755 "$TARGET/.agents/hooks/"* 2>/dev/null || true
 
 for f in semgrep.yml gitleaks.toml guard-allow.txt actions-allow.txt; do
@@ -96,7 +97,7 @@ python3 "$TARGET/.agents/lib/eng.py" --root "$TARGET" init $INIT_ARGS
 
 echo
 echo "Invincible $(cat "$TARGET/.agents/VERSION") installed in $TARGET"
-echo "  read:  .agents/STANDARD.md, then fill the TODOs in AGENTS.md"
+echo "  next:  agents, follow .agents/BOOTSTRAP.md to finish setup (gate, charter, map, baseline)"
 echo "  fast:  ./.agents/bin/eng verify --profile fast"
 echo "  full:  ./.agents/bin/eng verify --profile full"
 echo "  map:   ./.agents/bin/eng detect"

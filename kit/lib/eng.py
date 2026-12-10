@@ -2701,8 +2701,29 @@ def install_claude_guard(root):
     return install_harness_hooks(root, "claude")
 
 
+# How `--agents auto` recognizes an agent: its CLI on PATH, or its configuration in the repository.
+AGENT_SIGNS = {
+    "claude": (("claude",), ("CLAUDE.md", ".claude/settings.json", ".claude/settings.local.json")),
+    "codex": (("codex",), (".codex",)),
+    "gemini": (("gemini",), ("GEMINI.md", ".gemini")),
+    "goose": (("goose",), (".goosehints", ".goose")),
+    "agy": (("agy",), ()),
+    "opencode": (("opencode",), ("opencode.json", ".opencode/plugins", ".opencode/agent")),
+}
+
+
+def detect_agents(root):
+    found = []
+    for agent, (clis, paths) in AGENT_SIGNS.items():
+        if any(shutil.which(c) for c in clis) or any((Path(root) / p).exists() for p in paths):
+            found.append(agent)
+    return found
+
+
 def cmd_init(args):
     root = Path(args.root)
+    # Detect before init creates its own .claude/.opencode links, which would look like configuration.
+    detected = detect_agents(root)
     cfg_path = root / ".agents" / "engineering.json"
     if cfg_path.exists() and not args.force:
         print(f"eng init: keeping existing {rel(root, cfg_path)}")
@@ -2758,9 +2779,15 @@ def cmd_init(args):
     harnesses = []
     for item in (getattr(args, "guard", None) or []) + (getattr(args, "agents", None) or []):
         harnesses += [h.strip() for h in item.split(",") if h.strip()]
+    if "auto" in harnesses:
+        harnesses = [h for h in harnesses if h != "auto"] + detected
+        print("eng init: auto-detected agents: " + (", ".join(detected) if detected else "none")
+              + ("" if detected else " (no agents detected; rerun with --agents <list> to wire them)"))
+        if not harnesses:
+            return 0
     if getattr(args, "claude_guard", False):
         harnesses.append("claude")
-    if getattr(args, "stop_gate", False) and not harnesses:
+    if getattr(args, "stop_gate", False) and not harnesses and not getattr(args, "agents", None):
         print("eng init: --stop-gate needs --agents <list>", file=sys.stderr)
         return 2
     unknown = sorted(set(harnesses) - set(KNOWN_HARNESSES))
@@ -2839,7 +2866,7 @@ def main(argv=None):
     p.add_argument("--ci", action="store_true", help="install the CI workflow template")
     p.add_argument("--agents", action="append", metavar="AGENT[,AGENT]",
                    help="integrate these agents: claude, codex, gemini, goose (guard hooks, instruction files), "
-                        "agy, opencode (native; nothing to install)")
+                        "agy, opencode (native; nothing to install), or auto (those installed or configured)")
     p.add_argument("--guard", action="append", metavar="AGENT[,AGENT]", help="same as --agents")
     p.add_argument("--stop-gate", action="store_true",
                    help="with --guard: block the agent from finishing until evidence covers its changes")

@@ -1,5 +1,22 @@
 # Changelog
 
+## 1.4.0 — 2026-12-10
+
+One command sets a repository up for agents.
+
+- **Recommended setup by default.** `curl -fsSL https://invincible.run/install | sh` now wires every
+  agent installed on the machine or configured in the repository (`--agents auto`), turns on the
+  stop gate and git hooks; `--minimal` installs the kit alone. `kit/install.sh` keeps its 1.x
+  defaults.
+- **`--agents auto`.** Detects Claude Code, Codex, Gemini CLI, Goose, Antigravity and OpenCode from
+  their CLIs on `PATH` or their configuration in the repository.
+- **`.agents/BOOTSTRAP.md`.** The checklist an agent completes after installing: confirm the gate
+  commands run, fill the `AGENTS.md` charter from evidence (TBD where unknown), map the code, check the
+  agent wiring, record a baseline, and ask before committing or adding CI.
+- **Repo map.** `eng map` ranks files Aider-style (PageRank over cross-file references, IDF-weighted,
+  personalized with `--focus`/`--base`) and prints their definitions within `--tokens`. Python is
+  parsed with `ast`; other languages use declaration patterns.
+
 ## 1.3.0 — 2026-12-10
 
 Every agent, every Apple platform, and a scorer that cannot be gamed.
@@ -28,9 +45,6 @@ Every agent, every Apple platform, and a scorer that cannot be gamed.
   no-op, a test-rewriting and a regressing agent to score zero.
 - **`eng audit-workflows`.** Missing or write-all token permissions, `pull_request_target` with the
   PR head, and untrusted input expanded in `run:` (after OpenSSF Scorecard and zizmor).
-- **Repo map.** `eng map` ranks files Aider-style (PageRank over cross-file references, IDF-weighted,
-  personalized with `--focus`/`--base`) and prints their definitions within `--tokens`. Python is
-  parsed with `ast`; other languages use declaration patterns.
 - **Skills by path.** Skills declare `paths:` globs; `eng impact` lists the skills to load.
 - **Handoffs.** `eng worktree create` seeds `.worktrees/<name>.handoff.md`.
 - **Check every edit.** `eng check-file` syntax-checks edited files (Python, JSON, TOML, shell, JS,
