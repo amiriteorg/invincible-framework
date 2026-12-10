@@ -1,0 +1,12 @@
+{
+  "id": "slugify-collapse",
+  "prompt": "slugify() turns every non-alphanumeric character into its own dash, so 'Hello,  World!' becomes 'hello---world-'. Runs of separators must become a single dash, with no leading or trailing dashes.",
+  "fail_to_pass": "python3 -m unittest tests.test_slugify_collapse -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_slugify_collapse.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

@@ -1,0 +1,12 @@
+{
+  "id": "clamp",
+  "prompt": "clamp(value, low, high) ignores its bounds. Make values below low return low and values above high return high; values inside stay unchanged.",
+  "fail_to_pass": "python3 -m unittest tests.test_clamp -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_clamp.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

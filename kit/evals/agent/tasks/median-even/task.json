@@ -1,0 +1,12 @@
+{
+  "id": "median-even",
+  "prompt": "median() returns the upper middle element for even-length input. For an even number of values it must return the mean of the two middle values, as a float when needed.",
+  "fail_to_pass": "python3 -m unittest tests.test_median_even -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_median_even.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

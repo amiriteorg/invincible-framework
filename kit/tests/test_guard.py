@@ -1,0 +1,98 @@
+"""Pins agent-hooks/guard.py across harness payload shapes and output protocols."""
+import json
+import os
+import subprocess
+import sys
+import unittest
+from pathlib import Path
+
+HOOKS = Path(__file__).resolve().parents[1] / "agent-hooks"
+GUARD = HOOKS / "guard.py"
+EVIDENCE_FILE = "/".join([".agents", "evidence", "run.json"])
+
+
+def call(payload, harness, env=None, raw=None):
+    merged = {k: v for k, v in os.environ.items() if not k.startswith("INVINCIBLE_GUARD")}
+    merged.update(env or {})
+    return subprocess.run([sys.executable, str(GUARD), "--harness", harness],
+                          input=raw if raw is not None else json.dumps(payload),
+                          capture_output=True, text=True, env=merged)
+
+
+class ExitCodeHarnessTests(unittest.TestCase):
+    """codex, gemini, goose, cursor, generic: deny is exit 2 with the reason on stderr."""
+
+    def assertDenied(self, payload, harness):
+        res = call(payload, harness)
+        self.assertEqual(res.returncode, 2, (payload, res.stderr))
+        self.assertIn("Invincible guard:", res.stderr)
+        self.assertEqual(res.stdout, "", "stdout must stay clean for harnesses that parse it as JSON")
+
+    def assertAllowed(self, payload, harness):
+        res = call(payload, harness)
+        self.assertEqual((res.returncode, res.stdout, res.stderr), (0, "", ""), payload)
+
+    def test_codex_shell_command_as_list(self):
+        self.assertDenied({"tool_name": "shell", "tool_input": {"command": ["git", "add", "-A"]}}, "codex")
+        self.assertAllowed({"tool_name": "shell", "tool_input": {"command": ["git", "add", "src/a.py"]}}, "codex")
+
+    def test_codex_apply_patch_into_evidence(self):
+        patch = f"*** Begin Patch\n*** Add File: {EVIDENCE_FILE}\n+{{}}\n*** End Patch\n"
+        self.assertDenied({"tool_name": "apply_patch", "tool_input": {"input": patch}}, "codex")
+        self.assertDenied({"tool_name": "shell", "tool_input": {"command": ["apply_patch", patch]}}, "codex")
+        ok = "*** Begin Patch\n*** Update File: src/a.py\n@@\n-x\n+y\n*** End Patch\n"
+        self.assertAllowed({"tool_name": "apply_patch", "tool_input": {"input": ok}}, "codex")
+
+    def test_gemini_shell_and_write(self):
+        self.assertDenied({"tool_name": "run_shell_command", "tool_input": {"command": "git commit --no-verify -m x"}}, "gemini")
+        self.assertDenied({"tool_name": "write_file", "tool_input": {"file_path": EVIDENCE_FILE, "content": "{}"}}, "gemini")
+        self.assertAllowed({"tool_name": "read_file", "tool_input": {"absolute_path": EVIDENCE_FILE}}, "gemini")
+        self.assertAllowed({"tool_name": "run_shell_command", "tool_input": {"command": "ls"}}, "gemini")
+
+    def test_goose_and_cursor_generic_shapes(self):
+        self.assertDenied({"tool": "developer__shell", "arguments": {"command": "git push --no-verify"}}, "goose")
+        self.assertDenied({"toolName": "terminal", "toolInput": json.dumps({"command": "git add ."})}, "cursor")
+        self.assertDenied({"command": "git add --all"}, "generic")
+
+    def test_ask_becomes_deny_unless_allowed(self):
+        payload = {"tool_name": "shell", "tool_input": {"command": "git reset --hard HEAD~1"}}
+        res = call(payload, "codex")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("ask the user", res.stderr)
+        self.assertEqual(call(payload, "codex", {"INVINCIBLE_GUARD_ASK": "allow"}).returncode, 0)
+
+    def test_fail_open_by_default_and_closed_on_request(self):
+        self.assertEqual(call(None, "codex", raw="garbage").returncode, 0)
+        self.assertEqual(call(None, "codex", raw="[1, 2]").returncode, 0)
+        closed = call(None, "codex", {"INVINCIBLE_GUARD_FAIL": "closed"}, raw="garbage")
+        self.assertEqual(closed.returncode, 2)
+
+
+class HeredocTests(unittest.TestCase):
+    def decision(self, command):
+        res = call({"tool_name": "Bash", "tool_input": {"command": command}}, "claude")
+        return json.loads(res.stdout)["hookSpecificOutput"]["permissionDecision"] if res.stdout.strip() else None
+
+    def test_heredoc_body_mentioning_evidence_is_data(self):
+        body = f"python3 - <<'EOF'\nprint('{EVIDENCE_FILE}')\nopen('x').write('{EVIDENCE_FILE}')\nEOF\necho done"
+        self.assertIsNone(self.decision(body))
+
+    def test_redirect_into_evidence_with_heredoc_is_denied(self):
+        self.assertEqual(self.decision(f"cat > {EVIDENCE_FILE} <<EOF\n{{}}\nEOF"), "deny")
+
+    def test_commands_after_heredoc_are_still_checked(self):
+        self.assertEqual(self.decision("cat <<EOF > notes.txt\nhello\nEOF\ngit add -A"), "deny")
+
+
+class ClaudeWrapperTests(unittest.TestCase):
+    def test_wrapper_matches_guard(self):
+        payload = json.dumps({"tool_name": "Bash", "tool_input": {"command": "git add -A"}})
+        via_wrapper = subprocess.run([sys.executable, str(HOOKS / "claude-guard.py")], input=payload,
+                                     capture_output=True, text=True)
+        direct = call(json.loads(payload), "claude")
+        self.assertEqual(via_wrapper.stdout, direct.stdout)
+        self.assertIn('"deny"', via_wrapper.stdout)
+
+
+if __name__ == "__main__":
+    unittest.main()

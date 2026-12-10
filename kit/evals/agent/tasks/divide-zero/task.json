@@ -1,0 +1,12 @@
+{
+  "id": "divide-zero",
+  "prompt": "divide(a, 0) silently returns 0, hiding caller bugs. Make it raise ZeroDivisionError for a zero divisor without changing normal division.",
+  "fail_to_pass": "python3 -m unittest tests.test_divide_zero -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_divide_zero.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}

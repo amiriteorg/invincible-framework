@@ -1,0 +1,89 @@
+# Changelog
+
+## 1.3.0 — 2026-12-10
+
+Every agent, every Apple platform, and a scorer that cannot be gamed.
+
+- **Agents.** `eng init --agents claude,codex,gemini,goose,agy,opencode` (`install.sh --agents`)
+  wires each agent: guard hooks (Claude Code `PreToolUse`, Codex `PreToolUse`, Gemini CLI
+  `BeforeTool`, Goose plugin `PreToolUse`), `CLAUDE.md` importing `AGENTS.md`, and Gemini CLI's
+  `context.fileName`. Antigravity (`agy`), Codex and Gemini CLI read `.agents/skills` natively.
+  `--guard` and `--claude-guard` remain as aliases.
+- **Guard for any harness.** `agent-hooks/guard.py --harness <name>` reads every documented payload
+  shape (including `apply_patch`), denies with exit 2 where a harness has no "ask", can fail closed
+  (`INVINCIBLE_GUARD_FAIL=closed`), and no longer treats heredoc bodies as commands (a test that
+  mentions the evidence path is not an evidence write). `claude-guard.py` stays as a wrapper.
+- **Stop gate.** `eng evidence fresh [--hook]` passes only when an intact record (any verdict) covers
+  the exact working tree, including untracked file contents; `--stop-gate` installs it as the Claude
+  Code and Codex `Stop` hook and Gemini CLI `AfterAgent` hook.
+- **Apple platforms.** `eng apple test|build|destination --platform ios|ipados|macos|watchos|tvos|visionos`
+  picks a simulator that satisfies the deployment target (dedicated `eng …` devices first, renamed
+  personal ones last), skips simulators that will not boot, shuts down ones it booted, and explains a
+  runtime/target mismatch. `eng init` writes one test command per platform found in the Xcode
+  project.
+- **Presets.** Go (gofmt, vet, test), Gradle, Maven (wrapper first), .NET, Elixir, Ruby, Deno, Bun's
+  text lockfile, TypeScript typecheck without a script, uv, and Swift packages build before test.
+- **Agent evaluation, SWE-bench style.** Hidden fail-to-pass tests applied after the agent, a
+  pass-to-pass suite, protected test paths, five tasks, `--repeat`. `tests/run.sh` now requires a
+  no-op, a test-rewriting and a regressing agent to score zero.
+- **`eng audit-workflows`.** Missing or write-all token permissions, `pull_request_target` with the
+  PR head, and untrusted input expanded in `run:` (after OpenSSF Scorecard and zizmor).
+- **Repo map.** `eng map` ranks files Aider-style (PageRank over cross-file references, IDF-weighted,
+  personalized with `--focus`/`--base`) and prints their definitions within `--tokens`. Python is
+  parsed with `ast`; other languages use declaration patterns.
+- **Skills by path.** Skills declare `paths:` globs; `eng impact` lists the skills to load.
+- **Handoffs.** `eng worktree create` seeds `.worktrees/<name>.handoff.md`.
+- **Check every edit.** `eng check-file` syntax-checks edited files (Python, JSON, TOML, shell, JS,
+  Swift, Ruby, Go, plists, plus `file_checks` globs); `--agents` installs it as the Claude Code
+  `PostToolUse` and Gemini CLI `AfterTool` hook so errors return to the model immediately.
+- **Platform skills.** `apple-platforms`, `android-platform`, `web-platform`, `backend-services`
+  (17 skills).
+- **Skills.** Google's approval standard in `code-review`; property-based tests in
+  `regression-guardian` and `contract-guardian`; reproduce in a worktree instead of `git stash`.
+- New reference: `references/harness-contract.md`.
+- Compatibility: commands, flags, `engineering.json` and evidence schemas are unchanged. Evidence
+  records gain an additive `untracked_content_sha256` and `changed`; older records still verify but
+  never satisfy `evidence fresh`.
+
+## 1.2.0 — 2026-12-10
+
+Invincible: the CREED `eng` kit and the Invincible engineering standard become one kit, published at
+https://invincible.run.
+
+- `STANDARD.md`, the engineering standard, is installed at `.agents/STANDARD.md` and linked from
+  the generated `AGENTS.md` section. It folds the CREED hard rules (no gate weakening, explicit
+  staging, ask-or-proceed) into the Invincible policy and names the `eng` command for each step.
+- The `AGENTS.md` template is now the repository charter: product, owners, platforms, budgets,
+  threat model and release/rollback questions from the former `PROJECT.md`.
+- New skills: `architecture`, `code-review` and `ui-ux` (13 in total).
+- New references: `architecture.md`, `operating-model.md`, `release.md`; new templates: `TASK.md`,
+  `ADR.md`, `pull_request_template.md`.
+- `eng init --claude-guard` / `install.sh --claude-guard` registers a Claude Code PreToolUse guard
+  (`.agents/agent-hooks/claude-guard.py`) in `.claude/settings.json`, keeping existing settings and
+  refusing to change an unparseable file.
+- Compatibility: the `eng` command, `.agents/` layout, `engineering.json` schema and evidence schema
+  are unchanged; upgrading a 1.1.x install replaces kit-owned files and refreshes the `AGENTS.md`
+  section only.
+
+## 1.1.1 — 2026-10-30
+
+- `security.osv_lockfile` lets a repository with historical nested vendor lockfiles scan only
+  the workspace lockfile that is actually built.
+- No product behavior change; site and release artifact stay in sync.
+
+
+## 1.1.0 — 2026-10-30
+
+- CREED portal generated from the kit (superseded by invincible.run in 1.2.0).
+- `eng perf-check` and a release performance gate: higher/lower-is-better metrics are compared
+  with an accepted baseline; a regression beyond the tolerance blocks the release.
+- `eng release-check` now records and enforces performance alongside clean HEAD, full evidence,
+  version, notes, rollback and artifact hashes.
+- `eng audit-actions` requires full commit-SHA pins; the kit workflow is pinned.
+- Node 24 action releases for checkout, setup-python and upload-artifact.
+- Expanded Semgrep rules for `os.system`, `pickle.loads` and `execSync`, with positive and
+  negative fixtures.
+
+## 1.0.1 — 2026-10-29
+
+- OSV scans inside worktrees; `install.sh` reads `VERSION`.

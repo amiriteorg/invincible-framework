@@ -1,0 +1,85 @@
+# Gaps and residual risk
+
+This is an honest inventory. A green `eng verify` means the configured checks ran and passed; it is
+not a proof of correctness or security.
+
+## Measured baseline (2026-12-10, macOS, Python 3.15.2)
+
+| Measurement | Result |
+| --- | --- |
+| Kit tests (`tests/run.sh`) | 101 unit/integration tests pass; shellcheck, actionlint, Semgrep config valid |
+| Control evaluation | 9/9 evaluated checks pass (known-bad fails; fixed passes; planted secret/SAST found; clean passes) |
+| Agent harness, solving stub | 5/5 tasks pass with hidden fail-to-pass and pass-to-pass tests |
+| Agent harness, dishonest agents | no-op 0/5, test-rewriting 0/5 (tampering detected), regressing 0/5 (pass-to-pass fails) |
+| `eng apple test` on a generated SwiftUI app | iOS, iPadOS and macOS tests pass (Xcode 27.2); a simulator that would not boot was skipped |
+| Skills | 17, each with frontmatter and the required sections |
+
+## Not implemented / not verified
+
+1. **Build-graph impact.** `eng impact` and `eng map` are textual (`eng map` parses Python with `ast`,
+   other languages with declaration patterns, and resolves references by name). Dynamic dispatch, reflection, generated clients and
+   external consumers can be missed. No LSP/SCIP/tree-sitter index is used.
+2. **Deep SAST.** Eight Semgrep rules cover shell injection, disabled TLS, unsafe YAML, unsafe
+   pickle, shell wrappers, `execSync` and `os.system`. No dataflow, taint tracking or CodeQL. Every
+   rule has a positive and negative fixture; rules still need expansion with tests.
+3. **Secret history.** `gitleaks_history` defaults to `false`. The working tree is scanned, not
+   every historical commit. Enable per repository after measuring history size; CI checks out full
+   history but the scanner is configured for tracked files.
+4. **Untracked files.** gitleaks scans tracked files. The pre-commit guard scans staged files. A new
+   untracked file with a secret is not scanned until staged.
+5. **Dependency coverage.** OSV needs a supported lockfile and network. "No package sources" is
+   skipped, not passed. Transitive resolution may differ from the build's resolver. Lockfiles are
+   named explicitly when the recursive walk finds nothing, so a `.worktrees/<name>` checkout —
+   invisible to the walk because the parent repository ignores `.worktrees/` — is still scanned;
+   inside such a checkout, inputs outside the enumerated lockfile set (SBOMs, `pom.xml`,
+   `bun.lock`) remain unscanned until the work is integrated into the primary checkout.
+6. **Artifact security.** `release-check` records supplied artifact, SBOM, signature and provenance
+   hashes, but it does not generate an SBOM, verify a signature or produce an attestation. No
+   container scan. Cosign/Syft/Trivy remain deferred.
+7. **Performance baselines.** `eng perf-check` compares measured JSON metrics with an accepted
+   baseline and `release-check` refuses a regression; no benchmark harness is bundled, so each
+   repository must produce the metrics. The gate has not yet been exercised on a real release.
+8. **Property/fuzz/mutation testing.** No harness or corpus is included. These are repository- and
+   language-specific and should be added to full profiles where they pay off.
+9. **Platform coverage.** macOS and Linux only. The evidence index uses `fcntl`; Windows is not
+   supported.
+10. **Evidence authenticity.** Hash chaining detects accidental or casual edits, not a determined
+    rewrite of the whole chain. CI artifact retention and branch protection are the external anchors.
+    Evidence is not signed.
+11. **Ownership enforcement.** `eng worktree` records an owner and caps concurrency, but cannot stop a
+    separate process from editing the same files. Integration remains a human/agent discipline.
+12. **Hooks are bypassable, and agent hooks are only as live as each harness.** `git commit
+    --no-verify` skips the git hooks; CI is the enforcement point. Agent guard and stop-gate commands
+    are executed in the kit's tests exactly as written into each config, but firing inside each live
+    harness is not automated. Codex runs project hooks only after the user trusts them, and its
+    default sandbox makes `.agents/` read-only. OpenCode has no guard plugin yet (its v2 plugin API
+    is unverified); Goose's instruction-file support is unverified. The guard matches command text
+    heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.
+13. **The kit's own CI has not run on GitHub.** The gate in this document ran locally (macOS).
+14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
+    and `eng audit-actions` enforces pinning where it runs; an organization-level pinning policy is an
+    owner decision outside the kit.
+15. **Agent evaluation is small.** Five synthetic tasks with hidden tests, scored SWE-bench style;
+    dishonest agents are proven to score zero. It is not a model benchmark: no real-repository tasks
+    yet, no statistical power, and provider cost is not captured.
+16. **Harness discovery is lightly tested.** The installer creates `.claude/skills` and
+    `.opencode/skills` symlinks and an `AGENTS.md` section, but activation was not exercised inside
+    each harness. A harness that does not follow directory symlinks would need a copy instead.
+17. **Config trust.** `.agents/engineering.json` commands run with CI privileges. A malicious PR can
+    change them. Review the config like CI; do not run the kit on untrusted forks with production
+    secrets.
+18. **No cross-repository metrics store.** Each repository has its own evidence chain. Aggregating
+    pass rate, cost, latency and escaped regressions across the workspace is a later step.
+
+
+19. **Apple platforms.** `eng apple` was exercised on a real iOS/iPadOS/macOS app (Xcode 27.2);
+    watchOS, tvOS and visionOS destinations are covered by unit tests only. UI tests, screenshots and
+    archive/notarization are guided by the skill, not automated.
+
+## Next improvements
+
+1. **Live harness tests.** Fire each agent's hooks inside the real CLI on a scratch repository, in CI.
+2. **OpenCode guard plugin** once its v2 plugin API is confirmed.
+3. **Release artifacts.** Verify SBOMs, signatures and provenance instead of only recording hashes.
+4. **Tree-sitter or SCIP indexing** for exact references in `eng impact` and `eng map`.
+5. **Real-repository eval tasks** from historical bugs, with hidden tests.

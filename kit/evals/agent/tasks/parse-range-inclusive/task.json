@@ -1,0 +1,12 @@
+{
+  "id": "parse-range-inclusive",
+  "prompt": "parse_range('1-3') returns [1, 2] but ranges are inclusive: it must return [1, 2, 3]. Single numbers and comma lists keep working.",
+  "fail_to_pass": "python3 -m unittest tests.test_parse_range_inclusive -v",
+  "pass_to_pass": "python3 -m unittest tests.test_basics -v",
+  "hidden": [
+    "tests/test_parse_range_inclusive.py"
+  ],
+  "protected": [
+    "tests/"
+  ]
+}
