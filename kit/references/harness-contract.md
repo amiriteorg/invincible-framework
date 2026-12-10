@@ -65,6 +65,12 @@ describe a skipped, blocked or failed check as passing.
 | OpenCode | native | `.opencode/skills` link | not yet (plugin API unverified) | — | — |
 | invincible-agent | implement §1–5 | implement §2 | implement §3 | implement §3b | implement §4 |
 
+Live checks (2026-12-10): in real Claude Code sessions run with permissions bypassed, the guard denied
+`git add -A`, the post-edit hook reported a syntax error, and the stop gate sent the agent back to
+run `eng verify` before it could finish. Codex disables project-local configuration, hooks included,
+until the project is trusted (`codex exec --trust`); Gemini CLI restricts untrusted folders (it
+overrode the approval mode), so trust the folder before relying on its hooks.
+
 Claude Code, Codex and Gemini CLI configurations follow each tool's hook documentation, and Gemini's
 was checked against the docs bundled with Gemini CLI 0.46. The commands the kit writes are executed
 in the kit's tests exactly as written; firing them inside each live harness has not been automated.

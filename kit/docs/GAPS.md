@@ -51,8 +51,10 @@ not a proof of correctness or security.
     separate process from editing the same files. Integration remains a human/agent discipline.
 12. **Hooks are bypassable, and agent hooks are only as live as each harness.** `git commit
     --no-verify` skips the git hooks; CI is the enforcement point. Agent guard and stop-gate commands
-    are executed in the kit's tests exactly as written into each config, but firing inside each live
-    harness is not automated. Codex runs project hooks only after the user trusts them; inside its
+    are executed in the kit's tests exactly as written into each config. Inside a live harness they
+    are proven for Claude Code only (guard, edit check and stop gate, 2026-12-10); Codex and Gemini CLI
+    live runs are pending an account model/auth, and Codex ignores project hooks until the project is
+    trusted (Gemini CLI restricts untrusted folders; whether it skips hooks there is unverified). Codex runs project hooks only after the user trusts them; inside its
     read-only-`.agents/` sandbox, evidence goes to `.eng-evidence/` (verified with `codex sandbox`). OpenCode has no guard plugin: its v2 docs show a
     `tool.hook("execute.before")` that can inspect input but document no way to block a call, and its
     `permission.hook("evaluate")` deny is not documented to cover tool calls (checked 2026-12-10); Goose's instruction-file support is unverified. The guard matches command text

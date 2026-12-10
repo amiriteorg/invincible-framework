@@ -39,7 +39,10 @@ stack (for example `apple-platforms`, `android-platform`, `web-platform`, `backe
 
 The installer wired the agents it found (`--agents`). Confirm the files it reported exist
 (`CLAUDE.md`, `.claude/settings.json`, `.codex/hooks.json`, `.gemini/settings.json`, ...). Tell the user
-that Codex runs project hooks only after they approve them with `/hooks`.
+that two agents ignore a repository's hooks until it is trusted: Codex disables project-local
+configuration (including `.codex/hooks.json`) until they run `codex exec --trust` or approve the hooks
+with `/hooks`, and Gemini CLI restricts untrusted folders (it overrides the approval mode there), so they should
+trust the folder for its hooks to apply reliably.
 
 ## 6. Record the baseline
 
