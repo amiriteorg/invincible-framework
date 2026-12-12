@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.28.1 — 2026-12-12
+
+- **web-platform's frontmatter is valid YAML.** Its description had an unquoted `: `. Claude Code
+  tolerated it, but `npx skills add` (a strict parser) silently skipped the skill, and found 16 of
+  17. A test now holds every skill's frontmatter to strict YAML for unquoted values.
+- **Other agents can install the skills with `npx skills add amiriteorg/invincible-framework`.**
+  This lists and installs the 17 skills for Cursor, Codex, OpenCode and others. The curl install
+  still adds the gates.
+
 ## 1.28.0 — 2026-12-12
 
 - **Claude Code plugin.** `/plugin marketplace add amiriteorg/invincible-framework`, then

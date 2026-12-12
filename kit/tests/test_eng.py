@@ -773,6 +773,19 @@ class InitTests(EngTestCase):
 class PluginManifestTests(unittest.TestCase):
     """The Claude Code plugin ships the kit's own skills at the kit's version."""
 
+    def test_skill_frontmatter_is_strict_yaml(self):
+        """A ': ' in an unquoted value is invalid YAML. Claude Code tolerated it in web-platform, but
+        `npx skills` (a strict parser) silently dropped that skill."""
+        for path in sorted((KIT / "skills").glob("*/SKILL.md")):
+            front = path.read_text().split("---")[1]
+            for line in front.strip().splitlines():
+                key, _, value = line.partition(": ")
+                value = value.strip()
+                if value[:1] in ("'", '"', "["):
+                    continue
+                self.assertNotIn(": ", value, f"{path.parent.name}: {key} needs quoting or rewording")
+                self.assertNotIn(" #", value, f"{path.parent.name}: {key} would lose a comment")
+
     def test_plugin_version_and_skills(self):
         plugin = json.loads((KIT / ".claude-plugin" / "plugin.json").read_text())
         self.assertEqual(plugin["version"], (KIT / "VERSION").read_text().strip())

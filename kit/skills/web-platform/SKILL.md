@@ -1,6 +1,6 @@
 ---
 name: web-platform
-description: Ship web frontends that are fast, secure and compatible: Core Web Vitals, bundle size, rendering strategy, browser support, security headers and end-to-end tests. Use when building or changing a web app, site or frontend build; when performance, SEO, caching or browser compatibility matter; or before releasing a frontend.
+description: Ship web frontends that are fast, secure and compatible, covering Core Web Vitals, bundle size, rendering strategy, browser support, security headers and end-to-end tests. Use when building or changing a web app, site or frontend build; when performance, SEO, caching or browser compatibility matter; or before releasing a frontend.
 paths: ["*.tsx", "*.jsx", "*.vue", "*.svelte", "*.astro", "*vite.config*", "*next.config*", "*webpack*", "*.html", "*wrangler*", "*worker*"]
 ---
 
