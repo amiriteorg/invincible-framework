@@ -2832,6 +2832,98 @@ def cmd_mutate(args):
     return 1 if survivors else 0
 
 
+# Red-green proof (after superpowers' verification-before-completion: revert the fix, the new test must
+# fail; restore it, the test must pass). The standard asks for "red before the fix, green after";
+# this runs both instead of trusting a claim.
+TEST_PATH = re.compile(
+    r"(^|/)(tests?|__tests__|spec|specs|testing|androidTest|[A-Za-z0-9_]*Tests)/"
+    r"|(^|/)test_[^/]*\.py$|_test\.(py|go|rb|exs?|dart)$|\.(test|spec)\.[cm]?[jt]sx?$"
+    r"|(Tests?|Spec)\.(swift|kt|kts|java|cs|scala)$|_spec\.rb$")
+
+
+def changed_since(root, base):
+    """[(status, path)] for every path that differs between `base` and the working tree, untracked
+    files included; renames are split into a delete and an add. None when git fails."""
+    res = git(root, "diff", "--name-status", "--no-renames", "-z", base, "--")
+    if not res.ok:
+        return None
+    parts = [x for x in res.out.split("\0") if x]
+    out = [(parts[i][0], parts[i + 1]) for i in range(0, len(parts) - 1, 2)]
+    extra = git(root, "ls-files", "--others", "--exclude-standard", "-z")
+    if not extra.ok:
+        return None
+    out += [("A", f) for f in extra.out.split("\0") if f]
+    return [(st, f) for st, f in dict.fromkeys(out) if not skipped_path(f)]
+
+
+def cmd_redgreen(args):
+    root = Path(args.root).resolve()
+    tests_re = re.compile("|".join(fnmatch.translate(g) for g in args.tests)) if args.tests else TEST_PATH
+    mb = git(root, "merge-base", args.base, "HEAD")
+    if not mb.ok or not mb.out.strip():
+        print(f"eng redgreen: cannot find a merge base with {args.base}: {tail(mb.err, 2, 300)}", file=sys.stderr)
+        return 2
+    base = mb.out.strip()
+    changes = changed_since(root, base)
+    if changes is None:
+        print("eng redgreen: git diff failed", file=sys.stderr)
+        return 2
+    tests = [f for _, f in changes if tests_re.search(f)]
+    fix = [(st, f) for st, f in changes if not tests_re.search(f)]
+    if not tests or not fix:
+        print(f"eng redgreen: need both changed tests and a changed fix since {args.base} "
+              f"(tests: {len(tests)}, other files: {len(fix)}); use --tests GLOB if tests are not recognized",
+              file=sys.stderr)
+        return 2
+    scratch = Path(tempfile.mkdtemp(prefix="eng-redgreen-"))
+    try:
+        for f in tracked_files(root, include_untracked=True):
+            src = root / f
+            if src.is_file() and not src.is_symlink():
+                dst = scratch / f
+                dst.parent.mkdir(parents=True, exist_ok=True)
+                shutil.copy2(src, dst)
+        green = sh(args.test, cwd=scratch, timeout=args.timeout, shell=True)
+        for status, f in fix:  # back out the fix, keep the new tests
+            dst = scratch / f
+            if status == "A":
+                dst.unlink(missing_ok=True)
+                continue
+            old = subprocess.run(["git", "-C", str(root), "show", f"{base}:{f}"], capture_output=True)
+            if old.returncode != 0:
+                print(f"eng redgreen: cannot read {f} at {base[:12]}", file=sys.stderr)
+                return 2
+            dst.parent.mkdir(parents=True, exist_ok=True)
+            dst.write_bytes(old.stdout)
+        red = sh(args.test, cwd=scratch, timeout=args.timeout, shell=True)
+    finally:
+        shutil.rmtree(scratch, ignore_errors=True)
+    problems = []
+    if not green.ok:
+        problems.append("the tests fail with the fix (" + ("timed out" if green.timed_out else f"exit {green.code}") + ")")
+    if red.ok:
+        problems.append("the tests pass without the fix, so they do not prove it")
+    elif red.timed_out:
+        problems.append("the run without the fix timed out; a hang is not a failing assertion")
+    data = {"schema": "eng-redgreen/v1", "base": base, "test": args.test, "tests": tests,
+            "fix": [f for _, f in fix], "red_exit": None if red.timed_out else red.code,
+            "green_exit": None if green.timed_out else green.code, "proven": not problems, "problems": problems}
+    if args.json:
+        print(json.dumps(data, indent=2, sort_keys=True))
+    else:
+        print(f"eng redgreen: {len(tests)} test file(s), fix in {len(fix)} file(s), base {base[:12]}")
+        print(f"  without the fix: {'timed out' if red.timed_out else 'exit ' + str(red.code)}   "
+              f"with the fix: {'timed out' if green.timed_out else 'exit ' + str(green.code)}")
+        if problems:
+            for msg in problems:
+                print(f"  NOT PROVEN: {msg}")
+            out = red if red.ok else green
+            print(tail(out.out + out.err, 10, 1500))
+        else:
+            print("  PROVEN: the tests fail without the fix and pass with it")
+    return 1 if problems else 0
+
+
 # ----------------------------------------------------------------------------- task
 
 # Spec-to-verification traceability (after GitHub spec-kit's specify → plan → tasks → converge):
@@ -4006,6 +4098,15 @@ def main(argv=None):
     p.add_argument("--timeout", type=float, default=300, help="seconds per test run (default 300)")
     p.add_argument("--json", action="store_true")
     p.set_defaults(func=cmd_mutate)
+
+    p = sub.add_parser("redgreen", help="prove changed tests fail without the fix and pass with it")
+    p.add_argument("--test", required=True, help="command that runs the tests (exit 0 = pass)")
+    p.add_argument("--base", default="origin/main", help="compare with the merge base of this ref (default origin/main)")
+    p.add_argument("--tests", action="append", default=[], metavar="GLOB",
+                   help="glob for test files (repeatable); default recognizes common test paths")
+    p.add_argument("--timeout", type=float, default=600, help="seconds per test run (default 600)")
+    p.add_argument("--json", action="store_true")
+    p.set_defaults(func=cmd_redgreen)
 
     p = sub.add_parser("task", help="check a task file's acceptance criteria and their checks")
     p.add_argument("action", choices=["check"])

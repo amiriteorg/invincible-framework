@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.25.0 — 2026-12-12
+
+- **`eng redgreen` proves a regression test.** The standard has always asked for "red before the fix,
+  green after"; now it can be run instead of claimed. `eng redgreen --test <cmd> [--base origin/main]`
+  copies the working tree to a scratch directory and runs the tests. Then it backs out every
+  non-test file changed since the merge base and runs them again: they must pass with the fix and
+  fail without it. A timeout without the fix is not counted as a failure. Committed and uncommitted
+  changes are both covered, and the checkout is never touched. Test files are recognized by common
+  paths, or by `--tests GLOB`. Exit 0 means proven, 1 not proven, 2 nothing to prove. The
+  regression-guardian and failure-investigator skills use it. Adapted from Superpowers'
+  verification-before-completion (MIT): revert the fix, watch the test fail, restore it.
+
 ## 1.24.0 — 2026-12-12
 
 - **Cursor is a guarded harness.** `--agents cursor` (and `auto`, when `cursor-agent`, `.cursor/hooks.json`

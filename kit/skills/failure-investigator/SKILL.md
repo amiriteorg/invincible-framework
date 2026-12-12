@@ -25,7 +25,8 @@ regression check will return.
 
 - A minimal reproduction with exact commands and environment.
 - A timeline and a root-cause statement tied to code or configuration.
-- A regression test that fails before the fix and passes after.
+- A regression test that fails before the fix and passes after, shown with
+  `./.agents/bin/eng redgreen --test "<targeted test command>"`.
 - The fix, its verification, and any related latent issues found.
 - A short incident note when users were affected.
 

@@ -752,6 +752,88 @@ class InitTests(EngTestCase):
         self.assertIn("aws-access-key", commit.stdout + commit.stderr)
 
 
+class RedGreenTests(EngTestCase):
+    """`eng redgreen`: changed tests must fail without the fix and pass with it."""
+
+    BUGGY = "def is_adult(age):\n    return age > 18\n"
+    FIXED = "def is_adult(age):\n    return age >= 18\n"
+    TEST = ("import unittest\n\nfrom calc import is_adult\n\n\nclass T(unittest.TestCase):\n"
+            "    def test_eighteen(self):\n        self.assertTrue(is_adult({age}))\n")
+    CMD = f"{sys.executable} -m unittest discover -s tests -t ."
+
+    def setUp(self):
+        super().setUp()
+        self.repo.write("calc.py", self.BUGGY)
+        self.repo.write("tests/__init__.py", "")
+        self.repo.init()
+        self.base = self.repo.git("rev-parse", "HEAD").stdout.strip()
+
+    def redgreen(self, *extra):
+        return eng(self.tmp, "redgreen", "--base", self.base, "--test", self.CMD, "--json", *extra)
+
+    def test_fix_with_a_test_that_catches_it_is_proven(self):
+        self.repo.write("calc.py", self.FIXED)
+        self.repo.write("tests/test_calc.py", self.TEST.format(age=18))
+        res = self.redgreen()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        data = json.loads(res.stdout)
+        self.assertTrue(data["proven"])
+        self.assertEqual((data["tests"], data["fix"]), (["tests/test_calc.py"], ["calc.py"]))
+        self.assertNotEqual(data["red_exit"], 0)
+        self.assertEqual(self.tmp.joinpath("calc.py").read_text(), self.FIXED, "the checkout is untouched")
+
+    def test_committed_fix_is_compared_with_the_merge_base(self):
+        self.repo.write("calc.py", self.FIXED)
+        self.repo.write("tests/test_calc.py", self.TEST.format(age=18))
+        self.repo.git("add", "calc.py", "tests/test_calc.py")
+        self.repo.git("commit", "-qm", "fix")
+        self.assertEqual(self.redgreen().returncode, 0)
+
+    def test_a_test_that_passes_without_the_fix_proves_nothing(self):
+        self.repo.write("calc.py", self.FIXED)
+        self.repo.write("tests/test_calc.py", self.TEST.format(age=30))
+        res = self.redgreen()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("pass without the fix", " ".join(json.loads(res.stdout)["problems"]))
+
+    def test_a_fix_that_does_not_pass_its_test(self):
+        self.repo.write("calc.py", "def is_adult(age):\n    return False\n")
+        self.repo.write("tests/test_calc.py", self.TEST.format(age=18))
+        res = self.redgreen()
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("fail with the fix", " ".join(json.loads(res.stdout)["problems"]))
+
+    def test_a_fix_in_a_new_file_is_removed_for_the_red_run(self):
+        self.repo.write("calc.py", "from rules import is_adult  # noqa: F401\n")
+        self.repo.write("rules.py", self.FIXED)
+        self.repo.write("tests/test_calc.py", self.TEST.format(age=18))
+        res = self.redgreen()
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertEqual(sorted(json.loads(res.stdout)["fix"]), ["calc.py", "rules.py"])
+
+    def test_needs_both_a_test_and_a_fix(self):
+        self.repo.write("calc.py", self.FIXED)
+        self.assertEqual(self.redgreen().returncode, 2)
+        self.repo.git("checkout", "--", "calc.py")
+        self.repo.write("tests/test_calc.py", self.TEST.format(age=30))
+        self.assertEqual(self.redgreen().returncode, 2)
+
+    def test_custom_test_globs(self):
+        self.repo.write("calc.py", self.FIXED)
+        self.repo.write("checks/eighteen.py", self.TEST.format(age=18))
+        cmd = f"{sys.executable} -m unittest checks/eighteen.py"
+        res = eng(self.tmp, "redgreen", "--base", self.base, "--test", cmd, "--tests", "checks/*")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("PROVEN", res.stdout)
+
+    def test_recognized_test_paths(self):
+        for path in ("tests/a.py", "pkg/test_a.py", "a_test.go", "src/a.test.ts", "web/a.spec.jsx",
+                     "AppTests/AppTests.swift", "src/FooTest.kt", "spec/a_spec.rb", "src/__tests__/a.js"):
+            self.assertTrue(eng_lib.TEST_PATH.search(path), path)
+        for path in ("src/contest.py", "src/latest.ts", "src/attestation.go", "Sources/App/Testing.swift"):
+            self.assertFalse(eng_lib.TEST_PATH.search(path), path)
+
+
 class MutateTests(EngTestCase):
     """`eng mutate`: do the tests notice when the code is wrong?"""
 

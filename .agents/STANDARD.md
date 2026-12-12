@@ -26,7 +26,7 @@ Deliver secure, reliable, maintainable, genuinely useful production software. Op
 5. Claim task ownership; isolate concurrent work with `./.agents/bin/eng worktree create <task>`.
 6. Record baseline failures before modification: `./.agents/bin/eng verify --profile fast`. Note pre-existing failures; don't fix them unasked.
 7. Implement the smallest coherent change addressing the root cause. One idea per commit.
-8. Add regression evidence (red before the fix, green after); run focused checks, then the full gate for shared interfaces, security, persistence, build/CI and releases: `./.agents/bin/eng verify --profile full`.
+8. Add regression evidence (red before the fix, green after: `./.agents/bin/eng redgreen --test <cmd>`); run focused checks, then the full gate for shared interfaces, security, persistence, build/CI and releases: `./.agents/bin/eng verify --profile full`.
 9. Inspect the complete diff for secrets, debug output and stray edits; update contracts, docs, migrations and ADRs.
 10. Before finishing, confirm the evidence covers the code as it is now (`./.agents/bin/eng evidence fresh`: uncommitted changes and commits not yet on a remote need a record covering those bytes; the stop gate enforces it where installed), verify the chain (`eng evidence verify`), request independent review, and merge only through authorized policy.
 

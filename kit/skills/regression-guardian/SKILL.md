@@ -53,8 +53,10 @@ be committed. Production data and credentials are out of scope.
 
 ## Verification
 
-- The regression test fails on the pre-fix revision with the expected assertion/error.
-- It passes on the post-fix revision.
+- The regression test fails on the pre-fix revision with the expected assertion/error, and passes on
+  the post-fix revision: `./.agents/bin/eng redgreen --test "<targeted test command>"` backs out the
+  fix in a scratch copy, keeps the new tests, and runs both (exit 0 = proven). Read the red run's
+  output to confirm it failed for the expected reason.
 - The failure is not masked by a broad `catch`, a timeout, a retry, or a skipped test.
 - `./.agents/bin/eng mutate <changed file> --test "<targeted test command>"` (Python, JS/TS, Go, Rust,
   Swift, Kotlin, Java, C#, C/C++; for compiled languages add `--build "<build command>"` so a mutant

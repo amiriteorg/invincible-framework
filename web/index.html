@@ -52,7 +52,7 @@
     <div><dt>Guards</dt><dd>Git hooks block staged secrets and run the fast gate before push. Agent guards deny <code>git add -A</code>, <code>--no-verify</code> and evidence edits, and ask before stash, hard reset, clean and force push. Checked live in Claude Code, Codex, Cursor and OpenCode.</dd></div>
     <div><dt>Stop gate</dt><dd>An agent cannot finish while its changes are unverified: <code>eng evidence fresh</code> runs as the Stop hook and sends it back to run the gate.</dd></div>
     <div><dt>Code map</dt><dd><code>eng map</code> ranks files by PageRank over cross-file references, as Aider does. <code>eng impact</code> lists a change's dependents from the same graph, plus the tests and skills it needs.</dd></div>
-    <div><dt>Test quality</dt><dd><code>eng mutate</code> makes small changes to the code and reports the ones no test catches. An agent eval scores tasks SWE-bench style: hidden fail-to-pass tests, pass-to-pass tests, and tampering checks.</dd></div>
+    <div><dt>Test quality</dt><dd><code>eng redgreen</code> backs out a fix and requires its new tests to fail without it and pass with it. <code>eng mutate</code> makes small changes to the code and reports the ones no test catches. An agent eval scores tasks SWE-bench style: hidden fail-to-pass tests, pass-to-pass tests, and tampering checks.</dd></div>
     <div><dt>Supply chain</dt><dd>Actions pinned to commit SHAs, workflow audits modeled on OpenSSF Scorecard, and in-toto/SLSA provenance for releases. A CI template signs it keyless with Sigstore; it has run end to end in a real tagged release, and the result verified with cosign.</dd></div>
     <div><dt>Platforms</dt><dd>Presets for Rust, Go, Node/TypeScript, Python, Swift, Kotlin/Java, .NET, Elixir, Ruby and Deno. <code>eng apple test</code> runs Xcode tests on iPhone, iPad, Mac, Watch, TV and Vision simulators that match the deployment target. Skills for Apple, Android, web, backend and UI work, with Liquid Glass guidance and a list of design resources whose licenses are checked.</dd></div>
     <div><dt>Releases</dt><dd><code>eng release-check</code> refuses a dirty tree, stale evidence, missing notes or rollback, or a performance regression.</dd></div>
@@ -139,7 +139,7 @@
 </main>
 
 <footer class="foot wrap">
-  <p>Invincible {{VERSION}} combines the CREED <code>eng</code> kit with the agentic engineering standard. It borrows ideas from Aider (the repository map), SWE-bench (the eval scoring), in-toto, SLSA and Sigstore (provenance), OpenSSF Scorecard (the workflow audits), mutation-testing tools such as PIT and mutmut, Ponytail (the reuse-before-writing ladder), and T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight. That does not mean those projects implement every practice here.</p>
+  <p>Invincible {{VERSION}} combines the CREED <code>eng</code> kit with the agentic engineering standard. It borrows ideas from Aider (the repository map), SWE-bench (the eval scoring), in-toto, SLSA and Sigstore (provenance), OpenSSF Scorecard (the workflow audits), mutation-testing tools such as PIT and mutmut, Ponytail (the reuse-before-writing ladder), Superpowers (red-green proof of a fix), and T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight. That does not mean those projects implement every practice here.</p>
   <p class="links"><a href="/llms.txt">llms.txt</a><a href="/STANDARD.md">STANDARD.md</a><a href="/kit/CHANGELOG.md">Changelog</a><a href="/invincible-kit.tar.gz">Kit</a></p>
 </footer>
 </body>
