@@ -1,6 +1,6 @@
 ---
 name: failure-investigator
-description: Reproduce a failure, find its root cause, and leave a permanent regression check. Use for crashes, failing tests, flaky behavior, production incidents, build breaks and unexplained regressions; also use when a fix is proposed without a confirmed cause.
+description: Reproduce a failure, find its root cause, and leave a permanent regression check. Use for crashes, failing tests, flaky behavior, production incidents, build breaks and unexplained wrong behavior (for slowdowns, use performance-engineer); also use when a fix is proposed without a confirmed cause.
 ---
 
 # Failure investigator

@@ -1,5 +1,25 @@
 # Changelog
 
+## 1.26.0 — 2026-12-12
+
+- **Skill-trigger eval.** `kit/evals/triggers/run.py` offers all 17 skill descriptions at once and
+  asks a model which skill fits each of 25 requests. The requests include near misses that need no
+  skill, and each run counts how often one skill's description is mistaken for another's. It calls
+  a model, so it is run by hand after a description changes, not in the offline gate. The default
+  is Claude Haiku in safe mode, run from an empty directory. An unisolated first run picked the
+  user's own skills and over-picked code-review. `--agent` takes any CLI. Offline tests drive it
+  with fake agents. Adapted from BMAD-METHOD's bmad-eval trigger and matrix modes (MIT).
+- **Sharper skill descriptions.** The eval found collisions, and six descriptions now separate them:
+  - architecture says it is not for behavior-preserving restructuring or interface versioning;
+  - contract-guardian covers a new API version that old clients must keep working with;
+  - safe-refactor covers splitting large classes;
+  - performance-engineer covers anything that got slower;
+  - failure-investigator sends slowdowns to performance-engineer;
+  - parallel-executor no longer starts with "Split", which pulled in refactoring requests.
+
+  Over 5 runs, 118/125 answers were correct, up from 114/125. That is within run-to-run noise, and
+  three cases remain ambiguous (see `docs/GAPS.md`).
+
 ## 1.25.0 — 2026-12-12
 
 - **`eng redgreen` proves a regression test.** The standard has always asked for "red before the fix,

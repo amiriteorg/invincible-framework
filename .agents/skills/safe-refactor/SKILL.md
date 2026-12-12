@@ -1,6 +1,6 @@
 ---
 name: safe-refactor
-description: Change structure without changing externally observable behavior. Use for extracting modules, renaming internals, splitting functions, removing duplication, or reorganizing code where tests and contracts must stay green.
+description: Change structure without changing externally observable behavior. Use for extracting modules, renaming internals, splitting large functions or classes, removing duplication, or reorganizing code where tests and contracts must stay green.
 ---
 
 # Safe refactor

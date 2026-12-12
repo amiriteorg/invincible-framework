@@ -1,6 +1,6 @@
 ---
 name: contract-guardian
-description: Protect public APIs, ABIs, schemas, serialization formats, protocols, CLI behavior and migration invariants. Use when a change alters an interface consumers depend on, when adding a schema migration, or when compatibility must be proven with fixtures.
+description: Protect public APIs, ABIs, schemas, serialization formats, protocols, CLI behavior and migration invariants. Use when a change alters an interface consumers depend on, when adding a new API version that old clients must keep working with, when adding a schema migration, or when compatibility must be proven with fixtures.
 paths: ["*.proto", "*.graphql", "*.gql", "*.sql", "*openapi*", "*schema*", "*migrations/*", "*.avsc", "*.thrift"]
 ---
 

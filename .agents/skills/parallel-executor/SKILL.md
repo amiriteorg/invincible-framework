@@ -1,6 +1,6 @@
 ---
 name: parallel-executor
-description: Split independent work across isolated agents or worktrees and integrate it safely. Use for multi-part features, independent bug fixes, research plus implementation, or any task where concurrent edits risk conflicts, shared build artifacts or duplicated effort.
+description: Run independent coding tasks at the same time in isolated agents or worktrees, then integrate them safely. Use for multi-part features, independent bug fixes, research plus implementation, or any task where concurrent edits risk conflicts, shared build artifacts or duplicated effort.
 ---
 
 # Parallel executor

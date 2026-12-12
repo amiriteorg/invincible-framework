@@ -1,0 +1,31 @@
+{
+  "schema": "eng-trigger-cases/v1",
+  "about": "Each query lists the skills an agent may correctly load first; [] means no skill fits. Near misses sit next to the case they resemble.",
+  "cases": [
+    {"query": "The checkout page crashes with a null pointer when the cart is empty. Find out why and fix it.", "skills": ["failure-investigator"]},
+    {"query": "CI has been red on main since this morning: test_sync_retries fails about one run in five.", "skills": ["failure-investigator"]},
+    {"query": "Upgrade the requests library from 2.31 to 2.33 without changing behaviour.", "skills": ["regression-guardian", "change-impact", "security-auditor"]},
+    {"query": "Split the 2,000-line OrderService class into smaller classes. Nothing user-visible may change.", "skills": ["safe-refactor"]},
+    {"query": "Rename the internal helper _calc_tax to compute_tax everywhere in the package.", "skills": ["safe-refactor"]},
+    {"query": "We're adding a v2 of the public /orders REST endpoint and must keep v1 clients working.", "skills": ["contract-guardian", "backend-services"]},
+    {"query": "Add a database migration that renames the users.email column to users.primary_email.", "skills": ["contract-guardian", "backend-services"]},
+    {"query": "Review PR #482 before it is merged.", "skills": ["code-review"]},
+    {"query": "Tag and publish version 3.2.0 of the CLI to PyPI.", "skills": ["release-verifier"]},
+    {"query": "Ship the 4.1 build of the iPhone app to TestFlight.", "skills": ["release-verifier", "apple-platforms"]},
+    {"query": "The settings screen needs an iPad split-view layout and Dynamic Type support in SwiftUI.", "skills": ["apple-platforms", "ui-ux"]},
+    {"query": "Add a Jetpack Compose onboarding flow to the Android app.", "skills": ["android-platform", "ui-ux"]},
+    {"query": "Our landing page's Largest Contentful Paint is 4.8 seconds; get it under 2.5.", "skills": ["web-platform", "performance-engineer"]},
+    {"query": "Design the empty, loading and error states for the new invoices table, with keyboard navigation.", "skills": ["ui-ux"]},
+    {"query": "The nightly batch job got 3x slower after last week's change. Prove where the time goes and fix it.", "skills": ["performance-engineer"]},
+    {"query": "I just joined this team. Where is the payment code and how do I run its tests?", "skills": ["repo-intelligence"]},
+    {"query": "Before I change the shared Money type, tell me what else would break.", "skills": ["change-impact"]},
+    {"query": "Implement these four independent bug fixes in parallel without the agents stepping on each other.", "skills": ["parallel-executor"]},
+    {"query": "This endpoint takes a file path from the request and reads that file. Is it safe?", "skills": ["security-auditor"]},
+    {"query": "Add OAuth login and make sure tokens are stored safely.", "skills": ["security-auditor", "backend-services"]},
+    {"query": "We need a job queue so image resizing happens off the request path, retried on failure.", "skills": ["backend-services", "architecture"]},
+    {"query": "Should notifications be a separate service or a module in the monolith? Write down the decision.", "skills": ["architecture"]},
+    {"query": "What does the acronym ORM stand for?", "skills": []},
+    {"query": "Write a haiku about autumn.", "skills": []},
+    {"query": "Fix the typo 'recieve' in the README.", "skills": []}
+  ]
+}

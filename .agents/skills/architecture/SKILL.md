@@ -1,6 +1,6 @@
 ---
 name: architecture
-description: Decide and record structure before building it. Use when adding a module, service, package, persistence layer or external integration; when changing dependency direction or ownership; when choosing between designs; or when a change needs an ADR or a reviewed design because it is high-risk.
+description: Decide and record structure before building it. Use when adding a module, service, package, persistence layer or external integration; when changing dependency direction or ownership; when choosing between designs; or when a change needs an ADR or a reviewed design because it is high-risk. Not for behavior-preserving restructuring (safe-refactor) or versioning an existing interface (contract-guardian).
 paths: ["package.json", "Cargo.toml", "go.mod", "pyproject.toml", "Package.swift", "*.csproj", "build.gradle*", "pom.xml"]
 ---
 

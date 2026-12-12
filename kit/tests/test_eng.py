@@ -752,6 +752,52 @@ class InitTests(EngTestCase):
         self.assertIn("aws-access-key", commit.stdout + commit.stderr)
 
 
+class TriggerEvalTests(unittest.TestCase):
+    """kit/evals/triggers/run.py, driven by a fake agent so it runs offline."""
+
+    RUN = KIT / "evals" / "triggers" / "run.py"
+
+    def fake(self, body):
+        tmp = Path(tempfile.mkdtemp(prefix="eng-fake-agent-"))
+        self.addCleanup(shutil.rmtree, tmp, ignore_errors=True)
+        (tmp / "agent.py").write_text(body)
+        return tmp, f"{sys.executable} {tmp / 'agent.py'} {{prompt}}"
+
+    def test_cases_name_only_real_skills_and_cover_every_skill(self):
+        cases = json.loads((KIT / "evals" / "triggers" / "cases.json").read_text())["cases"]
+        named = {s for c in cases for s in c["skills"]}
+        skills = {p.parent.name for p in (KIT / "skills").glob("*/SKILL.md")}
+        self.assertLessEqual(named, skills)
+        self.assertEqual(skills - named, set(), "every skill needs at least one trigger case")
+        self.assertTrue(any(not c["skills"] for c in cases), "near-miss cases that need no skill")
+
+    def test_a_perfect_agent_passes_and_a_wrong_one_fails(self):
+        cases = json.loads((KIT / "evals" / "triggers" / "cases.json").read_text())["cases"]
+        tmp, perfect = self.fake(
+            "import json, sys\n"
+            f"cases = json.load(open({str(KIT / 'evals' / 'triggers' / 'cases.json')!r}))['cases']\n"
+            "prompt = sys.argv[1]\n"
+            "hit = next(c for c in cases if c['query'] in prompt)\n"
+            "print('I would load ' + (hit['skills'][0] if hit['skills'] else 'none'))\n")
+        res = run([sys.executable, str(self.RUN), "--agent", perfect, "--runs", "1", "--pass", "1", "--json"], cwd=tmp)
+        self.assertEqual(res.returncode, 0, res.stderr)
+        self.assertEqual(json.loads(res.stdout)["failed"], 0)
+        _, wrong = self.fake("print('code-review')\n")
+        res = run([sys.executable, str(self.RUN), "--agent", wrong, "--runs", "1", "--pass", "1"], cwd=tmp)
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("confused", res.stdout)
+        self.assertGreater(len(cases), 20)
+
+    def test_answer_parsing(self):
+        sys.path.insert(0, str(self.RUN.parent))
+        import run as triggers
+        names = {"safe-refactor", "code-review"}
+        self.assertEqual(triggers.answer("safe-refactor", names), "safe-refactor")
+        self.assertEqual(triggers.answer("Not code-review; I'd pick **safe-refactor**.", names), "safe-refactor")
+        self.assertEqual(triggers.answer("None.", names), "none")
+        self.assertIsNone(triggers.answer("<error: exit 1>", names))
+
+
 class RedGreenTests(EngTestCase):
     """`eng redgreen`: changed tests must fail without the fix and pass with it."""
 
