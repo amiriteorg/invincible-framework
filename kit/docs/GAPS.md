@@ -76,9 +76,14 @@ not a proof of correctness or security.
     was proven live in cursor-agent 2026.12.10 on 2026-12-12; Cursor gets no stop gate or edit check (its stop hook
     did not run in print mode and has a different protocol). Goose's instruction-file support is unverified. The guard matches command text
     heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.
-13. **The kit's own CI is not on `main` yet.** The full gate passed on GitHub's ubuntu-latest on
-    2026-12-10 (amiriteorg/invincible-framework#1). The workflow waits on the owner's review before it
-    runs on every push.
+13. **The site's archive is not the signed archive byte for byte.** Since 1.27.0 the kit's own
+    releases are signed (`.github/workflows/release-attest.yml`; v1.27.0 verified locally with cosign
+    pinned to the workflow and tag on 2026-12-12, and a modified copy was rejected). The kit's full gate
+    runs on every push to `main` on ubuntu-latest. The archive invincible.run serves is built by
+    `npm run deploy` on the maintainer's machine: its tar content is identical to the signed release's
+    (same uncompressed sha256 for 1.27.0), but gzip output differs between Node versions, so its
+    digest does not match the signature. To check a download, compare `gunzip -c | sha256sum` with the
+    signed release's archive.
 14. **Action pinning depends on each repository.** The kit's workflow template pins actions by SHA
     and `eng audit-actions` enforces pinning where it runs; an organization-level pinning policy is an
     owner decision outside the kit.
