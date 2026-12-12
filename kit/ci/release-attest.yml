@@ -54,7 +54,8 @@ jobs:
           go install github.com/rhysd/actionlint/cmd/actionlint@v1.7.12
           echo "$(go env GOPATH)/bin" >> "$GITHUB_PATH"
 
-      # Add the repository's language toolchain here, as in agent-verify.yml.
+      # Add the repository's language toolchain here, as in agent-verify.yml, with its dependency cache
+      # off (setup-node: package-manager-cache: false): a poisoned cache must not reach a release.
 
       - name: Full gate on the tagged commit
         run: ./.agents/bin/eng verify --profile full --ci

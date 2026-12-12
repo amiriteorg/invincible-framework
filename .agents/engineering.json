@@ -45,5 +45,8 @@
   },
   "impact": {
     "base": "origin/main"
+  },
+  "release": {
+    "changelog": "kit/CHANGELOG.md"
   }
 }

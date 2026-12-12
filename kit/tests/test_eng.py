@@ -450,6 +450,24 @@ class ReleaseTests(EngTestCase):
         self.assertIn("release evidence", res.stdout)
         self.assertEqual(eng(self.tmp, "evidence", "verify").returncode, 0)
 
+    def test_changelog_location_comes_from_config(self):
+        self.prepare_release()
+        self.repo.git("mv", "CHANGELOG.md", "kit-CHANGELOG.md")
+        self.repo.git("commit", "-qm", "move changelog")
+        self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
+        args = ("release-check", "--version", "1.2.3", "--artifact", "dist/app.txt",
+                "--notes", "notes.md", "--rollback", "rollback.md")
+        line = lambda out: next(l for l in out.splitlines() if "changelog names version" in l).split()[0]
+        self.assertEqual(line(eng(self.tmp, *args).stdout), "FAIL")
+        for name, ok in (("kit-CHANGELOG.md", True), ("../outside.md", False)):
+            cfg = json.loads((self.tmp / ".agents/engineering.json").read_text())
+            cfg["release"] = {"changelog": name}
+            self.repo.write(".agents/engineering.json", json.dumps(cfg))
+            self.repo.git("add", ".agents/engineering.json")
+            self.repo.git("commit", "-qm", f"changelog {name}")
+            self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)
+            self.assertEqual(line(eng(self.tmp, *args).stdout), "ok" if ok else "FAIL", name)
+
     def test_attest_writes_slsa_provenance_that_verifies(self):
         self.prepare_release()
         self.assertEqual(eng(self.tmp, "verify", "--profile", "full").returncode, 0)

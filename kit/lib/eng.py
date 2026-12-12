@@ -2218,9 +2218,12 @@ def release_check_data(root, args):
     version_ok = bool(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._+-]{0,63}", args.version or ""))
     check("version format", version_ok, args.version or "missing")
     if version_ok:
-        changelog = root / "CHANGELOG.md"
-        check("changelog names version", changelog.exists() and args.version in read_text(changelog),
-              str(changelog) if changelog.exists() else "no CHANGELOG.md")
+        # release.changelog in engineering.json names it when it is not CHANGELOG.md at the root.
+        name = release_cfg.get("changelog") or "CHANGELOG.md"
+        changelog = (root / str(name)).resolve()
+        inside = changelog.is_relative_to(Path(root).resolve())
+        check("changelog names version", inside and changelog.is_file() and args.version in read_text(changelog),
+              str(changelog) if inside and changelog.is_file() else f"no {name} in the repository")
         if args.notes:
             notes = Path(args.notes)
             check("release notes", notes.is_file() and notes.stat().st_size > 0 and args.version in read_text(notes),

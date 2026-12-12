@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.27.0 — 2026-12-12
+
+- **`release.changelog` names the changelog `release-check` reads.** It defaults to `CHANGELOG.md`
+  at the root. A monorepo can point it elsewhere (this repository uses `kit/CHANGELOG.md`). A path
+  outside the repository fails the check.
+- **The release template says to turn off toolchain caches.** zizmor flags `setup-node`'s default
+  package cache in a tag-triggered release job as a cache-poisoning risk.
+- **Invincible's own releases are signed.** `.github/workflows/release-attest.yml` builds the kit
+  archive on a version tag. It runs the full gate and `release-check`, signs the provenance keyless
+  with cosign, and uploads archive, statement and Sigstore bundle to the GitHub release.
+  `docs/rollback.md` is the rollback plan.
+- **The repository is public** at github.com/amiriteorg/invincible-framework.
+
 ## 1.26.0 — 2026-12-12
 
 - **Skill-trigger eval.** `kit/evals/triggers/run.py` offers all 17 skill descriptions at once and
