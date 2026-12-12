@@ -140,6 +140,17 @@ class PrintingIsNotWritingTests(unittest.TestCase):
         self.assertEqual(self.guard.check_bash("echo x > .agents/evidence/run.json")[0], "deny")
         self.assertEqual(self.guard.check_bash("printf x >> .agents/evidence/index.jsonl")[0], "deny")
 
+    def test_read_only_git_on_evidence_paths_is_allowed(self):
+        """`git check-ignore` on an evidence path was denied (found 2026-12-12)."""
+        ev = ".agents/evidence"
+        for cmd in (f"git check-ignore -v {ev}/index.jsonl", f"git log -- {ev}", f"git ls-files {ev}",
+                    f"git diff {ev}/x.json", f"git -C {ev} status", f"git blame {ev}/x.json"):
+            self.assertEqual(self.guard.check_bash(cmd)[0], None, cmd)
+        for cmd in (f"git diff --output={ev}/x.json", f"git log -o {ev}/p", f"git rm {ev}/x.json",
+                    f"git checkout -- {ev}/x.json", f"git -C {ev} checkout -- x", f"git log > {ev}/x.json",
+                    f"rm {ev}/x.json", f"git log -- {ev} && rm {ev}/x.json"):
+            self.assertEqual(self.guard.check_bash(cmd)[0], "deny", cmd)
+
 
 class HeredocTests(unittest.TestCase):
     def decision(self, command):

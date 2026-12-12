@@ -27,6 +27,10 @@ EVIDENCE = re.compile(r"(^|/)(\.agents/evidence|\.eng-evidence)(/|$)")
 GATE_CONFIG = re.compile(r"(^|/)\.agents/engineering\.json$")
 HEREDOC = re.compile(r"<<-?\s*(['\"]?)([A-Za-z_][A-Za-z0-9_]*)\1")
 # echo/printf only print; a redirect of their output into evidence is caught separately below.
+# git subcommands that only read. `--output`/`-o` (diff, log, format-patch) would write a file, so those
+# stay checked.
+READ_ONLY_GIT = ("log", "show", "diff", "status", "ls-files", "ls-tree", "check-ignore", "blame",
+                 "grep", "shortlog", "cat-file", "rev-parse", "rev-list")
 READ_ONLY_COMMANDS = ("cat", "ls", "head", "tail", "less", "grep", "rg", "find", "wc", "eng", "echo", "printf",
                       "./.agents/bin/eng", ".agents/bin/eng")
 
@@ -160,7 +164,10 @@ def _bash_decisions(command):
             yield "ask", f"git {sub} . discards every unstaged change in the tree."
         if sub == "push" and any(a in ("-f", "--force", "--force-with-lease", "--mirror") or a.startswith("--force-with-lease=") or (a.startswith("+") and len(a) > 1) for a in args):
             yield "ask", "Force push rewrites shared history. Confirm the branch and that nobody else relies on it."
-        if any(EVIDENCE.search(w) for w in words) and words[0] not in READ_ONLY_COMMANDS:
+        reads = words[0] in READ_ONLY_COMMANDS or (
+            sub in READ_ONLY_GIT and not any(a.startswith(("--output", "-o")) for a in args))
+        # `--opt=<path>` names a path after the `=` (`git diff --output=...`, `cp --target-directory=...`).
+        if any(EVIDENCE.search(w) or EVIDENCE.search(w.split("=", 1)[-1]) for w in words) and not reads:
             yield "deny", "Evidence in .agents/evidence is hash-chained and only `eng` writes it. Don't modify it (STANDARD.md: Non-negotiable rules)."
     if re.search(r">>?\s*\S*(\.agents/evidence|\.eng-evidence)/", command):
         yield "deny", "Evidence in .agents/evidence is hash-chained and only `eng` writes it. Don't modify it."

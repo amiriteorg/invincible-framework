@@ -1,5 +1,16 @@
 # Changelog
 
+## 1.28.2 — 2026-12-12
+
+- **Gemini CLI extension.** `gemini extensions install https://github.com/amiriteorg/invincible-framework`
+  loads the 17 skills. The root gains `gemini-extension.json` and a `skills` link to `kit/skills`,
+  where Gemini looks. A test keeps the extension's version equal to `kit/VERSION`.
+- **Guard: read-only git on evidence paths is allowed.** These were denied as edits:
+  `git check-ignore`, `log`, `diff`, `ls-files`, `blame` and other read-only subcommands naming an
+  evidence path. `--output`/`-o` still counts as a write.
+- **Guard: `--opt=<path>` into evidence is denied.** `git diff --output=.agents/evidence/x` and
+  `cp --target-directory=...` were missed, because the path follows an `=`.
+
 ## 1.28.1 — 2026-12-12
 
 - **web-platform's frontmatter is valid YAML.** Its description had an unquoted `: `. Claude Code

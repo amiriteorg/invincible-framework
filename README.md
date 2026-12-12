@@ -23,7 +23,8 @@ repository:
 /plugin install invincible@invincible
 ```
 
-Other agents can take the skills alone with `npx skills add amiriteorg/invincible-framework`.
+Gemini CLI: `gemini extensions install https://github.com/amiriteorg/invincible-framework`. Other agents
+can take the skills alone with `npx skills add amiriteorg/invincible-framework`.
 
 Releases are signed: each `v*` tag's GitHub release carries the kit archive, an in-toto/SLSA
 provenance statement and its Sigstore bundle (`cosign verify-blob-attestation`; see
