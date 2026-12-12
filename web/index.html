@@ -28,7 +28,7 @@
 <main id="main" class="wrap">
 <section class="hero">
   <h1>Agents that ship work you can prove.</h1>
-  <p>The engineering standard and control kit for coding agents. One standard every agent follows, a CLI that records what actually ran, {{SKILLCOUNT}} task skills, guard and stop hooks for Claude Code, Codex, Gemini CLI and Goose, guard rules for OpenCode, native support in Antigravity, and a pinned CI gate. Plain files in <code>.agents/</code>; Python and git are the only runtime.</p>
+  <p>The engineering standard and control kit for coding agents. One standard every agent follows, a CLI that records what actually ran, {{SKILLCOUNT}} task skills, guard and stop hooks for Claude Code, Codex, Gemini CLI and Goose, a guard hook for Cursor, guard rules for OpenCode, native support in Antigravity, and a pinned CI gate. Plain files in <code>.agents/</code>; Python and git are the only runtime.</p>
   <p class="label">Give this to your agent</p>
   <div class="cmd prompt" role="group" aria-label="Prompt for your agent">
     <code id="prompt">Install Invincible in this repository: run curl -fsSL https://invincible.run/install | sh, then follow .agents/BOOTSTRAP.md and report what you verified.</code>
@@ -49,7 +49,7 @@
     <div><dt>Gate</dt><dd><code>eng verify</code> runs the commands in <code>engineering.json</code> plus gitleaks, Semgrep, OSV and actionlint. A check that did not run is <em>skipped</em> or <em>blocked</em>, never <em>pass</em>.</dd></div>
     <div><dt>Evidence</dt><dd>Every run is a hash-chained record of exact commands, exit codes, output hashes and git state. Agents report evidence, not confidence.</dd></div>
     <div><dt>Isolation</dt><dd>Owned worktrees with concurrency caps, so parallel agents never share a checkout.</dd></div>
-    <div><dt>Guards</dt><dd>Git hooks block staged secrets and run the fast gate before push. Agent guards deny <code>git add -A</code>, <code>--no-verify</code> and evidence edits, and ask before stash, hard reset, clean and force push. Checked live in Claude Code, Codex and OpenCode.</dd></div>
+    <div><dt>Guards</dt><dd>Git hooks block staged secrets and run the fast gate before push. Agent guards deny <code>git add -A</code>, <code>--no-verify</code> and evidence edits, and ask before stash, hard reset, clean and force push. Checked live in Claude Code, Codex, Cursor and OpenCode.</dd></div>
     <div><dt>Stop gate</dt><dd>An agent cannot finish while its changes are unverified: <code>eng evidence fresh</code> runs as the Stop hook and sends it back to run the gate.</dd></div>
     <div><dt>Code map</dt><dd><code>eng map</code> ranks files by PageRank over cross-file references, as Aider does. <code>eng impact</code> lists a change's dependents from the same graph, plus the tests and skills it needs.</dd></div>
     <div><dt>Test quality</dt><dd><code>eng mutate</code> makes small changes to the code and reports the ones no test catches. An agent eval scores tasks SWE-bench style: hidden fail-to-pass tests, pass-to-pass tests, and tampering checks.</dd></div>
@@ -61,7 +61,7 @@
 
 <section id="agents">
   <h2>Agents</h2>
-  <p class="note">One command wires each agent: <code>--agents claude,codex,gemini,goose,agy,opencode --stop-gate</code>. Any other harness implements the <a href="/kit/references/harness-contract.md">harness contract</a>.</p>
+  <p class="note">One command wires each agent: <code>--agents claude,codex,gemini,goose,cursor,agy,opencode --stop-gate</code>. Any other harness implements the <a href="/kit/references/harness-contract.md">harness contract</a>.</p>
   <div class="table-wrap">
 {{AGENTS}}
   </div>
@@ -104,7 +104,7 @@
     <div><dt><code>--minimal</code></dt><dd>The kit only: no agent hooks, no git hooks.</dd></div>
     <div><dt><code>--hooks</code></dt><dd>Pre-commit secret guard and pre-push fast gate.</dd></div>
     <div><dt><code>--ci</code></dt><dd>Adds <code>.github/workflows/agent-verify.yml</code> with pinned scanners.</dd></div>
-    <div><dt><code>--agents &lt;list&gt;</code></dt><dd>Wires <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>agy</code>, <code>opencode</code>, or <code>auto</code>: guard, edit-check and stop hooks plus instruction files, keeping your settings.</dd></div>
+    <div><dt><code>--agents &lt;list&gt;</code></dt><dd>Wires <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>cursor</code>, <code>agy</code>, <code>opencode</code>, or <code>auto</code>: guard, edit-check and stop hooks plus instruction files, keeping your settings.</dd></div>
     <div><dt><code>--stop-gate</code></dt><dd>With <code>--agents</code>: the agent cannot finish until evidence covers its changes.</dd></div>
     <div><dt><code>--force</code></dt><dd>Overwrites kit-owned config. Never touches your <code>AGENTS.md</code> text.</dd></div>
   </dl>
@@ -139,7 +139,7 @@
 </main>
 
 <footer class="foot wrap">
-  <p>Invincible {{VERSION}} combines the CREED <code>eng</code> kit with the agentic engineering standard. It borrows ideas from Aider (the repository map), SWE-bench (the eval scoring), in-toto, SLSA and Sigstore (provenance), OpenSSF Scorecard (the workflow audits), mutation-testing tools such as PIT and mutmut, and T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight. That does not mean those projects implement every practice here.</p>
+  <p>Invincible {{VERSION}} combines the CREED <code>eng</code> kit with the agentic engineering standard. It borrows ideas from Aider (the repository map), SWE-bench (the eval scoring), in-toto, SLSA and Sigstore (provenance), OpenSSF Scorecard (the workflow audits), mutation-testing tools such as PIT and mutmut, Ponytail (the reuse-before-writing ladder), and T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight. That does not mean those projects implement every practice here.</p>
   <p class="links"><a href="/llms.txt">llms.txt</a><a href="/STANDARD.md">STANDARD.md</a><a href="/kit/CHANGELOG.md">Changelog</a><a href="/invincible-kit.tar.gz">Kit</a></p>
 </footer>
 </body>

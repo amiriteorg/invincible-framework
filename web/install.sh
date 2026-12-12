@@ -12,7 +12,7 @@
 #   --minimal        install the kit only: no agent hooks, no git hooks
 #   --hooks          set core.hooksPath to .agents/hooks (pre-commit guard, pre-push fast gate)
 #   --ci             add .github/workflows/agent-verify.yml if absent
-#   --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode or auto (comma-separated)
+#   --agents <list>  integrate agents: claude,codex,gemini,goose,cursor,agy,opencode or auto (comma-separated)
 #   --guard <list>   same as --agents
 #   --stop-gate      with --guard: agents cannot finish until evidence covers their changes
 #   --claude-guard   same as --guard claude
@@ -42,7 +42,7 @@ while [ $# -gt 0 ]; do
     --ci|--stop-gate|--force) PASS="$PASS $1"; shift ;;
     --agents|--guard)
       [ $# -ge 2 ] || fail "$1 needs a list such as claude,codex,gemini"
-      case "$2" in *[!a-z,]*|'') fail "$1 takes agent names: claude,codex,gemini,goose,agy,opencode" ;; esac
+      case "$2" in *[!a-z,]*|'') fail "$1 takes agent names: claude,codex,gemini,goose,cursor,agy,opencode" ;; esac
       CHOSE_AGENTS=1; PASS="$PASS --agents $2"; shift 2 ;;
     -h|--help) echo "usage: sh -s -- [--target <dir>] [--minimal] [--hooks] [--ci] [--agents <list>|auto] [--stop-gate] [--force]"; exit 0 ;;
     *) fail "unknown argument: $1" ;;

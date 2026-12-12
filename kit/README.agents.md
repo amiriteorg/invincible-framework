@@ -185,7 +185,7 @@ to commit SHAs in the template; update them deliberately.
 
 ## Harnesses
 
-`eng init --agents claude,codex,gemini,goose,agy,opencode [--stop-gate]` (or `install.sh --agents`)
+`eng init --agents claude,codex,gemini,goose,cursor,agy,opencode [--stop-gate]` (or `install.sh --agents`)
 wires each agent to the kit; existing settings are kept and an unparseable file is left alone and
 reported. The guard (`.agents/agent-hooks/guard.py`) denies `git add -A`, `--no-verify` and evidence
 edits, and asks before stash, hard reset, clean, force push or a change to `engineering.json`
@@ -202,6 +202,7 @@ so an agent cannot finish with changes no verification covers. After each edit, 
 | Goose | — | — | plugin `PreToolUse` | — | `Stop` |
 | Antigravity (`agy`) | native | native | — | — | — |
 | OpenCode | native | `.opencode/skills` link | `permissions` rules in `.opencode/opencode.json` | — | — |
+| Cursor | native | — (read through `AGENTS.md`) | `.cursor/hooks.json` `preToolUse` | — | — |
 
 Any other harness (invincible-agent included) implements `references/harness-contract.md`: read
 `AGENTS.md`, load skills by description, pipe tool calls to `guard.py --harness generic` (exit 2

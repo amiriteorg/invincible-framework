@@ -1,5 +1,18 @@
 # Changelog
 
+## 1.24.0 — 2026-12-12
+
+- **Cursor is a guarded harness.** `--agents cursor` (and `auto`, when `cursor-agent`, `.cursor/hooks.json`
+  or Cursor rules are present) adds the guard to `.cursor/hooks.json` as a `preToolUse` hook in
+  Cursor's flat format. It keeps existing hooks and never adds a duplicate. Proven live with
+  `cursor-agent` 2026.12.10: it denied `git add -A`, a write into evidence and `git reset --hard`,
+  and allowed explicit staging and ordinary writes. Cursor gets no stop gate: its stop hook did not
+  run in print mode and uses a different protocol. Its `ask` did not ask, so the guard denies there.
+- **Reuse before writing.** The change lifecycle gains a seven-step ladder before new code: does it
+  need to exist, does the codebase, the standard library, the platform or an existing dependency
+  already do it, can it be a line, and only then the smallest new code. Validation, error handling,
+  security, accessibility and tests are never cut to shrink a change. Adapted from Ponytail (MIT).
+
 ## 1.23.0 — 2026-12-10
 
 Fixes for CodeRabbit's review of the rollout to polycore (WCKDai/polycore#65). Each fix has a test that

@@ -1503,6 +1503,43 @@ class HarnessHookTests(EngTestCase):
         res = self.install("--agents", "opencode")
         self.assertIn("already has the Invincible rules", res.stdout)
 
+    def test_cursor_hooks_are_flat_once_and_keep_user_hooks(self):
+        mine = {"command": "./my-hook.sh"}
+        self.repo.write(".cursor/hooks.json", json.dumps({"hooks": {"preToolUse": [mine], "stop": [mine]}}))
+        res = self.install("--agents", "cursor", "--stop-gate")
+        self.install("--agents", "cursor", "--stop-gate")
+        cfg = self.config(".cursor/hooks.json")
+        self.assertEqual(cfg["version"], 1)
+        self.assertEqual(cfg["hooks"]["stop"], [mine], "Cursor gets no stop gate")
+        self.assertEqual(cfg["hooks"]["preToolUse"][0], mine)
+        self.assertEqual(len(cfg["hooks"]["preToolUse"]), 2)
+        self.assertEqual(set(cfg["hooks"]["preToolUse"][1]), {"command"})
+        self.assertIn("no blocking stop event", res.stdout)
+
+    def test_written_cursor_guard_blocks_the_payloads_cursor_sends(self):
+        """Payload shapes captured from cursor-agent 2026.12.10 preToolUse (cwd is empty)."""
+        self.install("--agents", "cursor")
+        cmd = self.config(".cursor/hooks.json")["hooks"]["preToolUse"][0]["command"]
+        base = {"hook_event_name": "preToolUse", "cwd": "", "workspace_roots": [str(self.tmp)]}
+        cases = [({"tool_name": "Shell", "tool_input": {"command": "git add -A", "cwd": ""}}, 2),
+                 ({"tool_name": "Write", "tool_input": {"file_path": str(self.tmp / ".agents/evidence/x.json"),
+                                                        "content": "{}"}}, 2),
+                 ({"tool_name": "Shell", "tool_input": {"command": "git reset --hard", "cwd": ""}}, 2),
+                 ({"tool_name": "Read", "tool_input": {"file_path": str(self.tmp / ".agents/evidence/x.json")}}, 0),
+                 ({"tool_name": "Shell", "tool_input": {"command": "git add a.txt", "cwd": ""}}, 0),
+                 ({"tool_name": "Write", "tool_input": {"file_path": str(self.tmp / "notes.txt"), "content": "ok"}}, 0)]
+        for payload, code in cases:
+            res = subprocess.run(["sh", "-c", cmd], cwd=self.tmp, input=json.dumps({**base, **payload}),
+                                 capture_output=True, text=True)
+            self.assertEqual(res.returncode, code, (payload, res.stderr))
+
+    def test_auto_detects_cursor_by_its_cli_or_rules(self):
+        env = self.fake_path("cursor-agent")
+        res = subprocess.run([str(KIT / "install.sh"), "--target", str(self.tmp), "--agents", "auto"],
+                             cwd=KIT, env=env, capture_output=True, text=True)
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertTrue((self.tmp / ".cursor" / "hooks.json").exists())
+
     def test_opencode_jsonc_is_not_edited(self):
         self.repo.write(".opencode/opencode.jsonc", "{ // mine\n}\n")
         res = self.install("--agents", "opencode", ok=False)

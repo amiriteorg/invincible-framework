@@ -3618,6 +3618,18 @@ HARNESS_HOOKS = {
         "stop_event": "Stop",
         "stop": f"{ROOT_SH}/.agents/bin/eng --root {ROOT_SH} evidence fresh --hook",
     },
+    # Cursor's hooks.json is flat ({"version": 1, "hooks": {event: [{"command": ...}]}}). preToolUse
+    # sees Shell, Write and Read with tool_name/tool_input, and exit 2 blocks the tool. Checked live
+    # with cursor-agent 2026.12.10 (2026-12-12). Its stop hook did not run in print mode and takes a
+    # followup_message instead of exit 2, so no stop gate is installed.
+    "cursor": {
+        "file": ".cursor/hooks.json",
+        "flat": True,
+        "event": "preToolUse",
+        "matcher": None,
+        "guard": f"python3 {ROOT_SH}/.agents/agent-hooks/guard.py --harness cursor",
+        "stop_event": None,
+    },
 }
 # Harnesses that read AGENTS.md and .agents/skills natively and expose no hook API the kit can use.
 NATIVE_HARNESSES = {
@@ -3697,7 +3709,9 @@ STOP_MARKER = "evidence fresh --hook"
 
 def _has_hook(entries, markers):
     for entry in entries:
-        for hook in (entry.get("hooks") or []) if isinstance(entry, dict) else []:
+        if not isinstance(entry, dict):
+            continue
+        for hook in [entry] + list(entry.get("hooks") or []):
             if isinstance(hook, dict) and any(m in str(hook.get("command", "")) for m in markers):
                 return True
     return False
@@ -3721,6 +3735,8 @@ def install_harness_hooks(root, harness, stop_gate=False):
     hooks = settings.setdefault("hooks", {})
     if not isinstance(hooks, dict):
         return False, f"{rel(root, path)} has an unexpected hooks shape; not changing it"
+    if spec.get("flat"):
+        settings.setdefault("version", 1)
     wanted = [(spec["event"], spec["matcher"], spec["guard"], GUARD_MARKERS)]
     if spec.get("post_event"):
         wanted.append((spec["post_event"], spec["post_matcher"], spec["post"], ("agent-hooks/check-edit.py",)))
@@ -3733,7 +3749,7 @@ def install_harness_hooks(root, harness, stop_gate=False):
             return False, f"{rel(root, path)} has an unexpected {event} shape; not changing it"
         if _has_hook(entries, markers):
             continue
-        entry = {"hooks": [{"type": "command", "command": command}]}
+        entry = {"command": command} if spec.get("flat") else {"hooks": [{"type": "command", "command": command}]}
         if matcher:
             entry = {"matcher": matcher, **entry}
         entries.append(entry)
@@ -3791,6 +3807,7 @@ AGENT_SIGNS = {
     "goose": (("goose",), (".goosehints", ".goose")),
     "agy": (("agy",), ()),
     "opencode": (("opencode",), ("opencode.json", ".opencode/plugins", ".opencode/agent")),
+    "cursor": (("cursor-agent",), (".cursor/hooks.json", ".cursor/rules", ".cursorrules")),
 }
 
 

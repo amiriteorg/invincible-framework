@@ -57,14 +57,15 @@ describe a skipped, blocked or failed check as passing.
 
 ## Support today
 
-| Harness | Instructions | Skills | Guard | Edit check | Stop gate | Live check (2026-12-10) |
+| Harness | Instructions | Skills | Guard | Edit check | Stop gate | Live check |
 | --- | --- | --- | --- | --- | --- | --- |
-| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills` link | `PreToolUse` | `PostToolUse` | `Stop` | guard, edit check, stop gate |
-| Codex CLI | native | native | `PreToolUse` (`.codex/hooks.json`) | — | `Stop` | guard, stop gate (0.169) |
+| Claude Code | `CLAUDE.md` imports `AGENTS.md` | `.claude/skills` link | `PreToolUse` | `PostToolUse` | `Stop` | guard, edit check, stop gate (2026-12-10) |
+| Codex CLI | native | native | `PreToolUse` (`.codex/hooks.json`) | — | `Stop` | guard, stop gate (0.169, 2026-12-10) |
 | Gemini CLI | `context.fileName` | native | `BeforeTool` | `AfterTool` | `AfterAgent` | pending login |
 | Goose | native `AGENTS.md` support not verified | — | `PreToolUse` (plugin hooks) | — | `Stop` | not run |
 | Antigravity (`agy`) | native | native | no hook API found | — | — | — |
-| OpenCode | native | `.opencode/skills` link | `permissions` rules (`.opencode/opencode.json`) | — | — | guard rules (2.4.5) |
+| OpenCode | native | `.opencode/skills` link | `permissions` rules (`.opencode/opencode.json`) | — | — | guard rules (2.4.5, 2026-12-10) |
+| Cursor (CLI and editor) | native | not loaded from `.agents/skills` or `.cursor/skills` | `preToolUse` (`.cursor/hooks.json`) | — | — | guard (CLI 2026.12.10, 2026-12-12) |
 | invincible-agent | implement §1–5 | implement §2 | implement §3 | implement §3b | implement §4 | — |
 
 OpenCode 2.x has no plugin hook that can block a tool call, so `eng init --agents opencode` writes the
@@ -79,6 +80,19 @@ The installer therefore puts the rules last and moves them back there on every r
 coarser than `guard.py`: they miss combined short flags (`-an`), other global options (`git -c k=v ...`) and shell writes
 into the evidence directory. `tests/test_eng.py` checks that the rules and `guard.py` decide the same
 way for the commands both cover.
+
+Cursor's `.cursor/hooks.json` is flat: `{"version": 1, "hooks": {"preToolUse": [{"command": ...}]}}`.
+A live check with `cursor-agent` 2026.12.10 (print mode, `--force`) on 2026-12-12 found:
+- `preToolUse` receives Shell, Write and Read calls as `tool_name` with `tool_input` (`command`,
+  `file_path`), runs with the project root as its working directory, and exit 2 blocks the tool;
+- the installed guard denied `git add -A`, a write into `.agents/evidence/` and `git reset --hard`,
+  and allowed `git add a.txt` and an ordinary file write;
+- `"permission": "ask"` did not ask in print mode: the command ran. That is why the guard denies
+  instead of asking on Cursor, as on every exit-code harness;
+- the `stop` hook did not run in print mode, and Cursor's stop protocol is a `followup_message`, not
+  exit 2, so no stop gate is installed. `afterFileEdit` only observes, so there is no edit check;
+- `AGENTS.md` was loaded; skills in `.agents/skills` or `.cursor/skills` (copied or linked) were not
+  listed. The skills stay readable through the paths in `AGENTS.md`.
 
 Live checks (2026-12-10): in real Claude Code sessions run with permissions bypassed, the guard denied
 `git add -A`, the post-edit hook reported a syntax error, and the stop gate sent the agent back to

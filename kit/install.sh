@@ -18,7 +18,7 @@ usage: install.sh --target <repo> [--hooks] [--ci] [--agents <list>] [--stop-gat
   --target <repo>  repository to install into (required)
   --hooks          set core.hooksPath to .agents/hooks
   --ci             install the standalone GitHub Actions workflow
-  --agents <list>  integrate agents: claude,codex,gemini,goose,agy,opencode or auto (comma-separated)
+  --agents <list>  integrate agents: claude,codex,gemini,goose,cursor,agy,opencode or auto (comma-separated)
   --guard <list>   same as --agents
   --stop-gate      with --guard: agents cannot finish until evidence covers their changes
   --claude-guard   same as --guard claude

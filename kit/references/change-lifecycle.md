@@ -19,6 +19,18 @@ This is the shared lifecycle for every nontrivial task. Repository policy (`AGEN
 - Choose the smallest independently verifiable change. Prefer one reviewable unit over a broad
   rewrite.
 - Name the tests and checks that will prove it, including the regression case for a bug.
+- Before writing new code, stop at the first step that answers the need (after Ponytail's
+  reuse ladder):
+  1. Does it need to exist? A requirement nobody asked for is not built.
+  2. Does the codebase already do it? Reuse or extend it.
+  3. Does the language's standard library do it?
+  4. Does the platform or framework provide it (a browser API, a system control, a database feature)?
+  5. Does a dependency the project already has do it?
+  6. Can it be a line or two at the call site?
+  7. Only then write the smallest new code that meets the acceptance criteria.
+
+  Validation, error handling, security, accessibility and the tests that prove behavior are never
+  cut to make a change smaller.
 - Assess security and compatibility risk. Escalate public contracts, persistence, auth, build and
   dependency changes.
 - Decide whether work can be parallelized. Independent units get separate worktrees and owners.

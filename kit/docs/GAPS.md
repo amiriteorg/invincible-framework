@@ -71,7 +71,9 @@ not a proof of correctness or security.
     read-only-`.agents/` sandbox, evidence goes to `.eng-evidence/` (verified with `codex sandbox`). OpenCode is guarded by declarative
     `permissions` rules, not a plugin: they were proven live in OpenCode 2.4.5 (deny `git add -A`, deny
     `--no-verify`, and an explicit `git add` still allowed, 2026-12-10). They are coarser than
-    `guard.py` (see `references/harness-contract.md`). Goose's instruction-file support is unverified. The guard matches command text
+    `guard.py` (see `references/harness-contract.md`). Cursor's guard (`preToolUse` in `.cursor/hooks.json`)
+    was proven live in cursor-agent 2026.12.10 on 2026-12-12; Cursor gets no stop gate or edit check (its stop hook
+    did not run in print mode and has a different protocol). Goose's instruction-file support is unverified. The guard matches command text
     heuristically and fails open on malformed input unless `INVINCIBLE_GUARD_FAIL=closed`.
 13. **The kit's own CI is not on `main` yet.** The full gate passed on GitHub's ubuntu-latest on
     2026-12-10 (amiriteorg/invincible-framework#1). The workflow waits on the owner's review before it

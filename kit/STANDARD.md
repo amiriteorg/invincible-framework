@@ -13,7 +13,7 @@ Deliver secure, reliable, maintainable, genuinely useful production software. Op
 - Never commit secrets, send private data to unauthorized providers, or put credentials into logs, memory, evidence or fixtures. If you suspect a real secret, stop and tell the owner so it gets rotated.
 - No fake functionality, silent failure, placeholder integrations or disabled tests to make CI green. Explicitly label prototypes.
 - Never weaken a gate to get green: don't delete tests, loosen assertions, disable scanners, unpin actions, broaden allowlists, bypass hooks with `--no-verify`, or edit `.agents/evidence/`. Fix the cause, or record a narrow, reviewed exception with an owner.
-- Avoid unnecessary dependencies, frameworks, services and abstractions. Justify material changes in an ADR (`.agents/templates/ADR.md`).
+- Avoid unnecessary dependencies, frameworks, services and abstractions. Reuse before writing: existing code, then the standard library, the platform and dependencies already present (the ladder in `.agents/references/change-lifecycle.md`). Never cut validation, error handling, security, accessibility or tests to shrink a change. Justify material changes in an ADR (`.agents/templates/ADR.md`).
 - Modify source, not generated outputs; regenerate and verify.
 - Use scoped permissions, reversible changes and independent review. Never bypass branch protection or approval gates.
 - Destructive migrations, production deployments, credential access, privilege changes, messages to people outside the session and public releases require explicit approval. Approval for one action does not cover the next.
