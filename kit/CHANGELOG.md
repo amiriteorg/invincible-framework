@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.29.0 — 2026-12-12
+
+- **Codex plugin.** `codex plugin marketplace add amiriteorg/invincible-framework`, then
+  `codex plugin add invincible@invincible`, installs the 17 skills. The marketplace is
+  `.agents/plugins/marketplace.json`, where Codex looks, and the manifest is `.codex-plugin/plugin.json`.
+  The test that keeps versions in step now covers it too.
+
 ## 1.28.3 — 2026-12-12
 
 - **The Gemini extension installs its skills.** Installed from GitHub, 1.28.2 loaded no skills.

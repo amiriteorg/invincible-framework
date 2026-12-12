@@ -21,7 +21,8 @@ file overrides it where they differ.
   tests the installer offline against `site/`.
 - `worker.mjs`, `wrangler.jsonc` — the Cloudflare Worker serving `site/` on invincible.run.
 - `.agents/` — this repository's own installed copy of the kit (dogfooding). Regenerate it with
-  `kit/install.sh --target .`; never edit it by hand.
+  `kit/install.sh --target .`; never edit it by hand. Exception: `.agents/plugins/marketplace.json` is
+  the Codex plugin marketplace (Codex requires that path); the installer does not touch it.
 
 ## Authoritative commands
 

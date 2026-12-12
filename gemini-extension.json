@@ -1,5 +1,5 @@
 {
   "name": "invincible",
-  "version": "1.28.3",
+  "version": "1.29.0",
   "description": "The Invincible engineering skills (https://invincible.run). Run `curl -fsSL https://invincible.run/install | sh` in a repository to add the eng CLI, guards and CI gate they rely on."
 }

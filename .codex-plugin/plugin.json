@@ -1,0 +1,36 @@
+{
+  "name": "invincible",
+  "version": "1.29.0",
+  "description": "The Invincible engineering skills: change impact, regression proof, security audit, release verification, Apple, Android, web and UI. Run `curl -fsSL https://invincible.run/install | sh` in a repository to add the eng CLI, guards and CI gate they rely on.",
+  "author": {
+    "name": "amiriteorg",
+    "url": "https://github.com/amiriteorg"
+  },
+  "homepage": "https://invincible.run",
+  "repository": "https://github.com/amiriteorg/invincible-framework",
+  "license": "MIT",
+  "keywords": [
+    "verification",
+    "evidence",
+    "code-review",
+    "security",
+    "release"
+  ],
+  "skills": "./kit/skills/",
+  "interface": {
+    "displayName": "Invincible",
+    "shortDescription": "Engineering skills that make agents prove their work",
+    "longDescription": "Skills for change impact, red-green regression proof, security audit, contracts, releases and Apple, Android, web and UI work. The full kit (eng CLI, guards, stop gate, CI) installs from https://invincible.run.",
+    "developerName": "amiriteorg",
+    "category": "Productivity",
+    "capabilities": [
+      "Instructions"
+    ],
+    "websiteURL": "https://invincible.run",
+    "defaultPrompt": [
+      "Estimate the impact of this change before I edit shared code.",
+      "Prove this bug fix with a test that fails without it.",
+      "Check this release is ready to tag."
+    ]
+  }
+}
