@@ -1,5 +1,14 @@
 # Changelog
 
+## 1.28.0 — 2026-12-12
+
+- **Claude Code plugin.** `/plugin marketplace add amiriteorg/invincible-framework`, then
+  `/plugin install invincible@invincible`, loads the 17 skills, plus `/invincible:install`. That
+  command asks first, then runs the installer and the bootstrap checklist to add what the skills rely
+  on: the `eng` CLI, guards, stop gate and CI gate. A plugin cannot carry per-repository gates, so
+  the curl install stays the way to set up a repository. A test keeps the plugin's version equal to
+  `kit/VERSION`.
+
 ## 1.27.0 — 2026-12-12
 
 - **`release.changelog` names the changelog `release-check` reads.** It defaults to `CHANGELOG.md`

@@ -770,6 +770,21 @@ class InitTests(EngTestCase):
         self.assertIn("aws-access-key", commit.stdout + commit.stderr)
 
 
+class PluginManifestTests(unittest.TestCase):
+    """The Claude Code plugin ships the kit's own skills at the kit's version."""
+
+    def test_plugin_version_and_skills(self):
+        plugin = json.loads((KIT / ".claude-plugin" / "plugin.json").read_text())
+        self.assertEqual(plugin["version"], (KIT / "VERSION").read_text().strip())
+        self.assertEqual(plugin["skills"], ["./skills/"])
+        self.assertNotIn("email", json.dumps(plugin))
+        market = json.loads((KIT.parent / ".claude-plugin" / "marketplace.json").read_text())
+        self.assertEqual([(p["name"], p["source"]) for p in market["plugins"]], [("invincible", "./kit")])
+        command = (KIT / "commands" / "install.md").read_text()
+        self.assertIn("curl -fsSL https://invincible.run/install | sh", command)
+        self.assertIn("ask the user", command)
+
+
 class TriggerEvalTests(unittest.TestCase):
     """kit/evals/triggers/run.py, driven by a fake agent so it runs offline."""
 

@@ -12,8 +12,20 @@ curl -fsSL https://invincible.run/install | sh -s -- --minimal  # the kit alone
 It installs into `.agents/`: the standard every agent follows (`STANDARD.md`), the `eng` CLI
 (detect, impact, verify, security, guard, worktree, evidence, apple, audit-workflows,
 release-check, check-file), 17 task skills (including Apple, Android, web and backend), guard and stop-gate hooks for Claude Code, Codex, Gemini CLI and
-Goose, permission rules for OpenCode (Antigravity reads it natively), and a pinned CI workflow. Python 3.11+ and git
+Goose, a guard hook for Cursor, permission rules for OpenCode (Antigravity reads it natively), and a pinned CI workflow. Python 3.11+ and git
 are the only runtime. Other harnesses implement [`kit/references/harness-contract.md`](kit/references/harness-contract.md).
+
+In Claude Code, the skills also come as a plugin, with `/invincible:install` to add the kit to a
+repository:
+
+```
+/plugin marketplace add amiriteorg/invincible-framework
+/plugin install invincible@invincible
+```
+
+Releases are signed: each `v*` tag's GitHub release carries the kit archive, an in-toto/SLSA
+provenance statement and its Sigstore bundle (`cosign verify-blob-attestation`; see
+[`kit/references/release.md`](kit/references/release.md)).
 
 To set up a repository through an agent, give it: *Install Invincible in this repository: run
 `curl -fsSL https://invincible.run/install | sh`, then follow `.agents/BOOTSTRAP.md` and report what you

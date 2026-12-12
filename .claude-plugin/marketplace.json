@@ -1,0 +1,19 @@
+{
+  "name": "invincible",
+  "owner": {
+    "name": "amiriteorg",
+    "url": "https://github.com/amiriteorg"
+  },
+  "metadata": {
+    "description": "Invincible: the engineering standard and control kit for coding agents (https://invincible.run)."
+  },
+  "plugins": [
+    {
+      "name": "invincible",
+      "source": "./kit",
+      "description": "17 engineering skills (change impact, regression proof, security audit, release verification, Apple, Android, web, UI) and /invincible:install, which adds the full kit (eng CLI, guards, stop gate, CI) to a repository.",
+      "homepage": "https://invincible.run",
+      "license": "MIT"
+    }
+  ]
+}
