@@ -79,6 +79,13 @@ jobs:
           awk -v h="## ${version} " 'index($0, h) == 1 {on=1; print; next} on && /^## / {exit} on {print}' \
             kit/CHANGELOG.md > "dist/notes-${version}.md"
           test -s "dist/notes-${version}.md"
+          # Gemini CLI extension archives: real files, because Gemini's installer leaves the repository's
+          # skills symlink dangling. Platform names make Gemini pick them over the other assets.
+          mkdir -p dist/gemini
+          cp gemini-extension.json dist/gemini/
+          cp -RL kit/skills dist/gemini/skills
+          tar -C dist/gemini -czf dist/darwin.invincible.tar.gz gemini-extension.json skills
+          cp dist/darwin.invincible.tar.gz dist/linux.invincible.tar.gz
 
       - name: Release check and provenance statement
         # If engineering.json sets release.require_performance, add --performance-baseline and
@@ -88,6 +95,7 @@ jobs:
           version="${VERSION#v}"
           ./.agents/bin/eng release-check --version "$version" \
             --artifact "dist/${GITHUB_REPOSITORY#*/}-${version}.tar.gz" \
+            --artifact dist/darwin.invincible.tar.gz --artifact dist/linux.invincible.tar.gz \
             --notes "dist/notes-${version}.md" --rollback docs/rollback.md \
             --attest dist/provenance.intoto.json
           python3 -c "import json; json.dump(json.load(open('dist/provenance.intoto.json'))['predicate'], open('dist/predicate.json', 'w'))"
@@ -102,7 +110,8 @@ jobs:
           cosign verify-blob-attestation --bundle dist/provenance.sigstore.json --type slsaprovenance1 \
             --certificate-identity "${GITHUB_SERVER_URL}/${GITHUB_WORKFLOW_REF}" \
             --certificate-oidc-issuer https://token.actions.githubusercontent.com "$artifact"
-          ./.agents/bin/eng provenance verify dist/provenance.intoto.json "$artifact"
+          ./.agents/bin/eng provenance verify dist/provenance.intoto.json "$artifact" \
+            dist/darwin.invincible.tar.gz dist/linux.invincible.tar.gz
 
       - name: Upload to the release
         env:
@@ -117,4 +126,5 @@ jobs:
           # upload would leave the release without them. A name collision fails the job instead.
           gh release upload "$VERSION" \
             "dist/${GITHUB_REPOSITORY#*/}-${version}.tar.gz" \
+            dist/darwin.invincible.tar.gz dist/linux.invincible.tar.gz \
             dist/provenance.intoto.json dist/provenance.sigstore.json

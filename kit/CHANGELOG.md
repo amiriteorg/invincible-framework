@@ -1,5 +1,13 @@
 # Changelog
 
+## 1.28.3 — 2026-12-12
+
+- **The Gemini extension installs its skills.** Installed from GitHub, 1.28.2 loaded no skills.
+  Gemini's installer copies the repository and rewrites the `skills` symlink to a temporary
+  directory it then deletes, both from a release and with `--ref main`. Each release now carries
+  `darwin.invincible.tar.gz` and `linux.invincible.tar.gz`, which hold the extension as real files.
+  Gemini picks these by platform name, and they are listed in the release's signed provenance.
+
 ## 1.28.2 — 2026-12-12
 
 - **Gemini CLI extension.** `gemini extensions install https://github.com/amiriteorg/invincible-framework`
