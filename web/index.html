@@ -2,35 +2,50 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Invincible: set up your coding agents</title>
 <meta name="description" content="Pick your coding agents, say what you expect of your projects in quality, speed and look, and paste one prompt. Invincible installs the rules and the checks that hold your agents to it.">
-<meta name="color-scheme" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#141619">
 <link rel="canonical" href="https://invincible.run/">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
 <link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
-<link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/styles.css">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
 <meta property="og:title" content="Invincible">
 <meta property="og:description" content="Tell your coding agents what good looks like, and have them prove it.">
 <meta property="og:url" content="https://invincible.run/">
 <meta property="og:type" content="website">
+<meta property="og:image" content="https://invincible.run/assets/og.png">
+<meta property="og:image:width" content="1200">
+<meta property="og:image:height" content="630">
+<meta property="og:image:alt" content="Invincible's mark, the glass I-beam, lit on graphite.">
+<meta name="twitter:card" content="summary_large_image">
 <noscript><link rel="stylesheet" href="/assets/noscript.css"></noscript>
 <script type="module" src="/assets/setup.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
-<header class="top wrap">
-  <a class="mark" href="/" aria-label="Invincible home"><svg viewBox="14 14 72 72" aria-hidden="true"><polygon points="22,14 78,14 78,30 59,30 59,70 78,70 78,86 22,86 22,70 41,70 41,30 22,30"/></svg>Invincible</a>
-  <nav aria-label="Site"><a href="#checks">What it checks</a><a href="#install">Install</a><a href="https://github.com/amiriteorg/invincible-framework">GitHub</a><a class="ver" href="/kit/CHANGELOG.md">v{{VERSION}}</a></nav>
+<header class="bar">
+  <a class="home" href="/" aria-label="Invincible home"><picture>
+    <source media="(max-resolution: 1.5dppx)" srcset="/assets/brand/glass-i-ice.svg" type="image/svg+xml">
+    <source type="image/avif" srcset="/assets/brand/glass-i-nav-64.avif 2x, /assets/brand/glass-i-nav-96.avif 3x">
+    <img src="/assets/brand/glass-i-nav-64.webp" width="32" height="40" alt="">
+  </picture><span>INVINCIBLE</span></a>
+  <nav aria-label="Site"><a class="wide" href="#checks">What it checks</a><a class="wide" href="#install">Install</a><a class="wide" href="/kit/CHANGELOG.md">v{{VERSION}}</a><a class="wide" href="https://github.com/amiriteorg/invincible-framework">GitHub</a><a class="go" href="#yours">Your prompt</a></nav>
 </header>
 
 <main id="main">
 <section class="hero wrap">
-  <h1>Tell your agents what good looks like. Make them prove it.</h1>
+  <div>
+  <h1><span>Tell your agents what good looks like.</span> <span>Make them prove it.</span></h1>
   <p>Pick your coding agents and say what you expect of your projects. You get one prompt. Paste it into your agent, and it sets up the rules and the checks that hold every later change to them.</p>
+  </div>
+  <picture class="lit">
+    <source type="image/avif" srcset="/assets/brand/glass-i-336.avif 1x, /assets/brand/glass-i-672.avif 2x">
+    <img src="/assets/brand/glass-i-336.webp" srcset="/assets/brand/glass-i-336.webp 1x, /assets/brand/glass-i-672.webp 2x" width="240" height="300" alt="" loading="lazy">
+  </picture>
 </section>
 
 <div class="setup wrap">
@@ -62,7 +77,7 @@
   </fieldset>
 </form>
 
-<section class="sheet" aria-labelledby="sheet-title">
+<section class="sheet" id="yours" aria-labelledby="sheet-title">
   <div class="sheet-top">
     <h2 id="sheet-title">Your prompt</h2>
     <button type="button" class="copy" data-copy="#prompt" hidden>Copy prompt</button>
@@ -112,14 +127,6 @@ eng demands: 2/3 checked demands met;
   </div>
 </section>
 
-<section class="wrap" id="agents">
-  <h2>What works in which agent</h2>
-  <div class="table-wrap">
-{{AGENTS}}
-  </div>
-  <p class="note after">Every agent can run the checks, and the git hooks run them before a push whichever agent you use. Codex and Gemini CLI ignore a project's hooks until you trust the project. The <a href="/kit/references/harness-contract.md">agent contract</a> says how each one is connected and how to add another.</p>
-</section>
-
 <section class="wrap" id="install">
   <h2>Install it yourself</h2>
   <p class="note">This sets up every agent it finds on your machine, the git hooks and the check before finishing. Run it again to upgrade: it never touches your demands or what you wrote in <code>AGENTS.md</code>.</p>
@@ -158,7 +165,16 @@ eng demands: 2/3 checked demands met;
 </section>
 
 <section class="wrap" id="reference">
-  <h2>Everything in the kit</h2>
+  <h2>Look closer</h2>
+  <details id="agents">
+    <summary>What works in which agent</summary>
+    <div class="inside">
+  <div class="table-wrap">
+{{AGENTS}}
+  </div>
+  <p class="note after">Every agent can run the checks, and the git hooks run them before a push whichever agent you use. Codex and Gemini CLI ignore a project's hooks until you trust the project. The <a href="/kit/references/harness-contract.md">agent contract</a> says how each one is connected and how to add another.</p>
+    </div>
+  </details>
   <details id="standard">
     <summary>The standard every agent follows</summary>
     <article class="prose inside">
@@ -183,18 +199,16 @@ eng demands: 2/3 checked demands met;
 {{TREE}}
     </ul>
   </details>
-</section>
-
-<section class="wrap" id="limits">
-  <h2>What it can't do</h2>
-  <p class="note">Passing checks tell you about the checks that ran. They don't prove the code is right. Known gaps:</p>
-  <details>
-    <summary>{{LIMITCOUNT}} gaps</summary>
-    <ul class="list plain inside">
+  <details id="limits">
+    <summary>What it can't do yet: {{LIMITCOUNT}} gaps</summary>
+    <div class="inside">
+    <p class="note">Passing checks tell you about the checks that ran. They don't prove the code is right.</p>
+    <ul class="list">
 {{LIMITS}}
     </ul>
+    <p class="links"><a href="/kit/docs/GAPS.md">Each gap in full</a></p>
+    </div>
   </details>
-  <p class="links"><a href="/kit/docs/GAPS.md">Each gap in full</a></p>
 </section>
 </main>
 

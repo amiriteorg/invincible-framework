@@ -49,4 +49,4 @@ npm run deploy   # build, test the installer, deploy to invincible.run (producti
 
 `kit/` is the source of truth; `site/` is generated. Agents: read [`AGENTS.md`](AGENTS.md).
 
-The Geist and Archivo fonts are under the SIL Open Font License (`web/assets/fonts/OFL.txt`).
+The Archivo font is under the SIL Open Font License (`web/assets/fonts/OFL.txt`).
