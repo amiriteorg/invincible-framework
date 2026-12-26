@@ -14,12 +14,13 @@ not run a background service, require a database, or call a model.
 .agents/
   STANDARD.md             the engineering standard every agent follows
   BOOTSTRAP.md            the setup checklist an agent completes right after installing
+  DEMANDS.md              what the owner asks of every change; written during setup, never replaced
   bin/eng                 entry point
   lib/eng.py              one dependency-free CLI
   skills/                 seventeen task skills (SKILL.md)
   references/             lifecycle, evidence, trust, architecture, operating model, release,
                           harness contract
-  templates/              AGENTS.md charter, TASK, ADR and pull request templates
+  templates/              AGENTS.md charter, DEMANDS, TASK, ADR and pull request templates
   config/                 semgrep, gitleaks and guard allowlist
   hooks/                  git pre-commit and pre-push
   agent-hooks/            pre-tool guard for every agent harness (opt-in: init --agents ...)
@@ -52,6 +53,7 @@ commands; this file explains the generic workflow. Do not duplicate the same rul
 | `eng init [--force] [--hooks] [--ci] [--agents <list>] [--stop-gate]` | Write config, AGENTS section, skill links, git hooks, CI, and agent guard/stop hooks. |
 | `eng verify --profile fast` | Run configured fast commands; write evidence. |
 | `eng verify --profile full` | Fast/full commands + required security scans. |
+| `eng demands [--run]` | Check `.agents/DEMANDS.md`: every demand names a command or something for a person to look at; `--run` runs the commands. |
 | `eng impact --base <ref>` | Changed files, symbols, references, likely tests, contracts, dependents (from the `eng map` graph; import-aware for Python, JS/TS and Go, crate-aware for Rust), skills to load. |
 | `eng security [--json] [--require]` | gitleaks, semgrep, OSV, actionlint, zizmor when installed. |
 | `eng audit-actions` | Require every `uses:` in `.github/workflows/` and `.agents/ci/` to be a 40-hex commit SHA (or a reviewed exception). Exit 1: unpinned references. Exit 2: something the audit cannot read with certainty (a quoted, escaped or flow-style `uses`, anchors/aliases/merge keys/tags, multiple documents, non-UTF-8, symlinks), so the result is incomplete, not clean. |

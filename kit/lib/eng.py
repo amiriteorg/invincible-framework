@@ -341,7 +341,8 @@ def detect_git(root):
 
 STACK_EXT = {
     ".rs": "Rust", ".py": "Python", ".ts": "TypeScript", ".tsx": "TypeScript",
-    ".js": "JavaScript", ".jsx": "JavaScript", ".swift": "Swift", ".go": "Go",
+    ".js": "JavaScript", ".jsx": "JavaScript", ".mjs": "JavaScript", ".cjs": "JavaScript",
+    ".mts": "TypeScript", ".cts": "TypeScript", ".swift": "Swift", ".go": "Go",
     ".kt": "Kotlin", ".kts": "Kotlin", ".java": "Java", ".c": "C", ".h": "C",
     ".cc": "C++", ".cpp": "C++", ".hpp": "C++", ".rb": "Ruby", ".sh": "Shell",
     ".ex": "Elixir", ".exs": "Elixir", ".cs": "C#", ".php": "PHP",
@@ -461,7 +462,7 @@ def detect_data(root):
     ext_counts = {}
     for f in files:
         ext = Path(f).suffix.lower()
-        if ext in STACK_EXT:
+        if ext in STACK_EXT and not f.startswith(".agents/"):  # the installed kit is not the project
             ext_counts[ext] = ext_counts.get(ext, 0) + 1
     stacks = sorted(
         ({"language": STACK_EXT[e], "files": n, "extensions": [e]} for e, n in ext_counts.items()),
@@ -2077,6 +2078,8 @@ def cmd_verify(args):
         print(f"  {mark:<8} {item['name']:<20} {item['duration_s']:>7.2f}s  exit={item['exit_code']}")
         if item["status"] != "pass" and item["required"]:
             required_failures.append(f"command:{item['name']}")
+        elif item["status"] != "pass":
+            unverified.append(f"optional command:{item['name']} {item['status']}")
     if args.profile == "full" and not args.skip_security:
         required, optional = security_plan(cfg)
         for name in required + optional:
@@ -2110,6 +2113,11 @@ def cmd_verify(args):
             impact = None
         elif impact:
             print(f"eng verify: impact {len(impact.get('changed_files', []))} file(s), {len(impact.get('symbols', []))} symbol(s)")
+    demands = read_demands(root)
+    if demands:
+        if not any(re.search(r"\beng\b.*\bdemands\b.*--run", str(s["run"])) for s in specs):
+            unverified.append(f"{DEMANDS_FILE}: this profile does not run `eng demands --run`")
+        unverified += [f"demand needs a person to look: {d['text']}: {d['review']}" for d in demands if d["review"]]
     if snapshot.get("present") and snapshot.get("dirty"):
         unverified.append("working tree was dirty before verification; evidence describes those bytes")
     final_snapshot = git_snapshot(root)
@@ -2991,6 +2999,72 @@ def cmd_task(args):
     return 1 if failed else 0
 
 
+# ----------------------------------------------------------------------------- demands
+
+DEMANDS_FILE = ".agents/DEMANDS.md"
+DEMAND_REVIEW = re.compile(r"review:\s*(.+)$")
+
+
+def read_demands(root):
+    """What the owner asks of every change (templates/DEMANDS.md), or None without the file. A list
+    item under a `## ` heading is a demand; one wrapped onto indented lines is joined first."""
+    path = Path(root) / DEMANDS_FILE
+    if not path.is_file():
+        return None
+    text = re.sub(r"<!--.*?-->", "", read_text(path), flags=re.S)
+    out, topic = [], None
+    for line in re.sub(r"\n[ \t]+(?=\S)", " ", text).splitlines():
+        if line.startswith("## "):
+            topic = line[3:].strip()
+        elif topic and line.startswith("- "):
+            body = re.sub(r"^\[[ xX]\]\s*", "", line[2:].strip())
+            check, review = AC_VERIFY.search(body), DEMAND_REVIEW.search(body)
+            ends = [m.start() for m in (check, review) if m]
+            out.append({"topic": topic, "text": body[:min(ends)].rstrip(" (—–-") if ends else body,
+                        "verify": check.group(1).strip() if check else None,
+                        "review": review.group(1).strip(" ()") if review else None})
+    return out
+
+
+def cmd_demands(args):
+    root = Path(args.root)
+    here = str(root.resolve())
+    if os.environ.get("ENG_DEMANDS") == here:
+        print("eng demands: this check runs the demands again; name the command it needs instead", file=sys.stderr)
+        return 2
+    demands = read_demands(root)
+    if demands is None:
+        print(f"eng demands: no {DEMANDS_FILE}; ask the owner what they want and write it from "
+              ".agents/templates/DEMANDS.md", file=sys.stderr)
+        return 2
+    if not demands:
+        print(f"eng demands: no demands in {DEMANDS_FILE} yet")
+        return 1
+    vague = [d for d in demands if not d["verify"] and not d["review"]]
+    for d in vague:
+        print(f"eng demands: \"{d['text']}\" says neither how to check it (verify: `<command>`) "
+              "nor what to look at (review: ...)")
+    if vague:
+        return 1
+    checked = [d for d in demands if d["verify"]]
+    looks = [d for d in demands if d["review"]]
+    if not args.run:
+        print(f"eng demands: {len(checked)} with a check, {len(looks)} for a person to look at (use --run to check them)")
+        return 0
+    failed = 0
+    for d in checked:
+        res = sh(d["verify"], cwd=root, timeout=900, shell=True, env={"ENG_DEMANDS": here})
+        failed += 0 if res.ok else 1
+        print(f"  {'pass' if res.ok else 'FAIL'}  {d['text']}")
+        if not res.ok:
+            print(f"        {d['verify']}: " + " ".join(tail(res.out + res.err, 5, 400).split()))
+    for d in looks:
+        print(f"  LOOK  {d['text']}: {d['review']}")
+    print(f"eng demands: {len(checked) - failed}/{len(checked)} checked demands met; "
+          f"{len(looks)} need{'s' if len(looks) == 1 else ''} a person to look")
+    return 1 if failed else 0
+
+
 # ----------------------------------------------------------------------------- map
 
 # Aider-style repository map: files are nodes, an edge runs from a file to each file defining a name
@@ -3593,6 +3667,7 @@ and task skills are in `.agents/skills/`.
 
 - Fast check: `./.agents/bin/eng verify --profile fast`
 - Full check, including security scans: `./.agents/bin/eng verify --profile full`
+- Owner's demands: meet every line of `.agents/DEMANDS.md` when it exists; only the owner changes one.
 - Change impact (before editing): `./.agents/bin/eng impact --base origin/main`
 - Isolated work: `./.agents/bin/eng worktree create <task>` creates `.worktrees/<task>`.
 - Evidence: `.agents/evidence/` is hash-chained. Verify it with `./.agents/bin/eng evidence verify`.
@@ -4116,6 +4191,10 @@ def main(argv=None):
     p.add_argument("file")
     p.add_argument("--run", action="store_true", help="execute each criterion's check")
     p.set_defaults(func=cmd_task)
+
+    p = sub.add_parser("demands", help="check what the owner asks of every change (.agents/DEMANDS.md)")
+    p.add_argument("--run", action="store_true", help="execute each demand's check")
+    p.set_defaults(func=cmd_demands)
 
     p = sub.add_parser("map", help="ranked repository map (files and definitions) within a token budget")
     p.add_argument("--tokens", type=int, default=1024)

@@ -32,13 +32,35 @@ manifests, CI, docs, code) or `TBD`. Do not invent owners, budgets, platforms or
 existing content; the installer only appended a marked section. List the TBDs for the user: threat
 model, data ownership and release approvals must be answered by a person before shipping.
 
-## 4. Map the code
+## 4. Write down what the user wants
+
+`.agents/DEMANDS.md` holds what the user asks of every change, and the gate checks it.
+
+- If the request to install lists demands, use those, in the user's words. Otherwise ask, in one
+  message, what matters to them about quality, speed, look and rules, and offer two or three
+  suggestions for each that fit what this repository is. Do not invent a demand they did not make.
+- Copy `.agents/templates/DEMANDS.md` to `.agents/DEMANDS.md` and write one line per demand. End it
+  with `verify:` and a command that exists here, or one you add as a small script or test. See it
+  fail with the demand broken and pass with it met before you rely on it: try whichever the code
+  isn't today on a temporary copy.
+- The command has to mean something at any moment. "Every bug fix has a test" is about a fix, not
+  about the code as it stands, so it is a `review:`. Speed needs a number from this project: a small
+  script using what is already installed, or a `review:` that says what to measure and the limit.
+- When no command can judge it (taste, wording, "ask me first"), end it with `review:` and what the
+  user should look at. Never write a check that cannot fail.
+- A demand the code does not meet today stays written as asked. Report it as failing and ask
+  whether to fix it now. Until it is met, give the gate's `demands` command `"required": false`: the
+  run says which one fails without blocking every push. Remove that once they all pass.
+- Add `{"name": "demands", "run": "./.agents/bin/eng demands --run"}` to `full` in
+  `.agents/engineering.json`, and to `fast` too when it takes under a minute. Run it once.
+
+## 5. Map the code
 
 Run `./.agents/bin/eng map --tokens 2048` and `./.agents/bin/eng detect`. Use them to fill the
 repository map and invariants in `AGENTS.md`, and to name the skills in `.agents/skills/` that fit this
 stack (for example `apple-platforms`, `android-platform`, `web-platform`, `backend-services`).
 
-## 5. Check the agent wiring
+## 6. Check the agent wiring
 
 If the repository formats or lints JSON or Markdown, run its formatter on the files the installer
 wrote (`.claude/settings.json`, `.gemini/settings.json`, `.codex/hooks.json`, `CLAUDE.md`) before the
@@ -51,16 +73,17 @@ that two agents ignore a repository's hooks until it is trusted: Codex needs two
 It ignores project-local configuration (including `.codex/hooks.json`) until the project is trusted
 (`codex exec --trust`). Even then it skips each hook until that exact hook is trusted, which is done
 with `/hooks` in the interactive CLI. Project trust alone is not enough: in a live check, Codex ran
-`git add -A` with no warning. Also, and Gemini CLI restricts untrusted folders (it overrides the approval mode there), so they should
-trust the folder for its hooks to apply reliably.
+`git add -A` with no warning. Gemini CLI restricts untrusted folders (it overrides the approval mode
+there), so the user should trust the folder for its hooks to apply reliably.
 
-## 6. Record the baseline
+## 7. Record the baseline
 
 Run `./.agents/bin/eng verify --profile full` if the scanners are installed, otherwise the fast
 profile, and `./.agents/bin/eng evidence fresh`. Report: the evidence id and verdict, pre-existing
-failures, skipped or blocked checks, and the TBDs from step 3.
+failures, skipped or blocked checks, which demands are met, failing or waiting for the user to look,
+and the TBDs from step 3.
 
-## 7. Offer, don't assume
+## 8. Offer, don't assume
 
 Ask before any of these, each separately:
 

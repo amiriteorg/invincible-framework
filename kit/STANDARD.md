@@ -12,14 +12,14 @@ Deliver secure, reliable, maintainable, genuinely useful production software. Op
 - Never fabricate tests, metrics, benchmarks, screenshots, citations or completed work. Report failed, skipped and blocked checks as what they are.
 - Never commit secrets, send private data to unauthorized providers, or put credentials into logs, memory, evidence or fixtures. If you suspect a real secret, stop and tell the owner so it gets rotated.
 - No fake functionality, silent failure, placeholder integrations or disabled tests to make CI green. Explicitly label prototypes.
-- Never weaken a gate to get green: don't delete tests, loosen assertions, disable scanners, unpin actions, broaden allowlists, bypass hooks with `--no-verify`, or edit `.agents/evidence/`. Fix the cause, or record a narrow, reviewed exception with an owner.
+- Never weaken a gate to get green: don't delete tests, loosen assertions, disable scanners, unpin actions, broaden allowlists, bypass hooks with `--no-verify`, edit `.agents/evidence/`, or loosen or drop a demand in `.agents/DEMANDS.md`. Fix the cause, or record a narrow, reviewed exception with an owner.
 - Avoid unnecessary dependencies, frameworks, services and abstractions. Reuse before writing: existing code, then the standard library, the platform and dependencies already present (the ladder in `.agents/references/change-lifecycle.md`). Never cut validation, error handling, security, accessibility or tests to shrink a change. Justify material changes in an ADR (`.agents/templates/ADR.md`).
 - Modify source, not generated outputs; regenerate and verify.
 - Use scoped permissions, reversible changes and independent review. Never bypass branch protection or approval gates.
 - Destructive migrations, production deployments, credential access, privilege changes, messages to people outside the session and public releases require explicit approval. Approval for one action does not cover the next.
 
 ## Task lifecycle
-1. Establish objective, measurable acceptance criteria, risk, non-goals and task ID (`.agents/templates/TASK.md`); give each criterion the check that proves it, and confirm with `./.agents/bin/eng task check <file>` (`--run` executes them).
+1. Read what the owner asks of every change (`.agents/DEMANDS.md`, when it exists). Establish objective, measurable acceptance criteria, risk, non-goals and task ID (`.agents/templates/TASK.md`); give each criterion the check that proves it, and confirm with `./.agents/bin/eng task check <file>` (`--run` executes them).
 2. Map the repository: `./.agents/bin/eng detect`, `./.agents/bin/eng map`, `git status`, relevant code, history, tests and interfaces. Discover commands from `.agents/engineering.json` and manifests; never invent them.
 3. Classify work as small, standard or high-risk. High-risk changes need a reviewed design and rollback strategy.
 4. Estimate blast radius before editing shared code: `./.agents/bin/eng impact --base origin/main`; load the skills it lists for the changed paths.

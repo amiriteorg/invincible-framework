@@ -1018,6 +1018,99 @@ class MutateTests(EngTestCase):
         self.assertIn("baseline", res.stdout + res.stderr)
 
 
+class DemandsTests(EngTestCase):
+    """`eng demands`: what the owner asks of every change, each with a check or something to look at."""
+
+    def demands(self, body):
+        self.repo.write(".agents/DEMANDS.md", "# Demands\n\n## Quality\n\n" + body + "\n")
+        self.repo.init()
+
+    def test_template_holds_no_demand_until_written(self):
+        self.repo.write(".agents/DEMANDS.md", (KIT / "templates" / "DEMANDS.md").read_text())
+        self.repo.init()
+        res = eng(self.tmp, "demands")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("no demands", res.stdout)
+
+    def test_missing_file_is_not_a_pass(self):
+        self.repo.write("a.txt", "x\n")
+        self.repo.init()
+        res = eng(self.tmp, "demands", "--run")
+        self.assertEqual(res.returncode, 2)
+        self.assertIn("DEMANDS.md", res.stderr)
+
+    def test_a_demand_needs_a_check_or_something_to_look_at(self):
+        self.demands("- Totals are exact — verify: `true`\n- It feels fast")
+        res = eng(self.tmp, "demands")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("It feels fast", res.stdout)
+        self.assertNotIn("Totals are exact", res.stdout)
+
+    def test_run_fails_on_a_broken_demand_and_never_passes_a_review(self):
+        self.demands("- Tests pass — verify: `true`\n- Looks calm on a phone, light\n  and dark — review: the changed screens")
+        res = eng(self.tmp, "demands", "--run")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertRegex(res.stdout, r"(?m)^  pass +Tests pass")
+        self.assertRegex(res.stdout, r"(?m)^  LOOK +Looks calm on a phone, light and dark: the changed screens")
+        self.assertIn("1/1 checked demands met; 1 needs a person to look", res.stdout)
+        self.repo.write(".agents/DEMANDS.md", "## Speed\n\n- Quick — verify: `echo 900 ms; exit 3`\n")
+        res = eng(self.tmp, "demands", "--run")
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("900 ms", res.stdout)
+        self.assertIn("0/1", res.stdout)
+
+    def test_a_check_that_runs_the_demands_again_fails_instead_of_looping(self):
+        self.demands(f"- Everything passes — verify: `{ENG} demands --run`")
+        res = eng(self.tmp, "demands", "--run", timeout=60)
+        self.assertEqual(res.returncode, 1)
+        self.assertIn("runs the demands again", res.stdout)
+
+    def test_a_demand_can_have_both_a_check_and_something_to_look_at(self):
+        self.demands("- Works by keyboard — verify: `true` — review: tab through each screen")
+        res = eng(self.tmp, "demands", "--run")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertRegex(res.stdout, r"(?m)^  pass +Works by keyboard$")
+        self.assertRegex(res.stdout, r"(?m)^  LOOK +Works by keyboard: tab through each screen$")
+
+    def test_a_demand_not_met_yet_is_reported_without_failing_the_gate(self):
+        self.demands("- Quick — verify: `false`")
+        self.install_config({"fast": [{"name": "demands", "run": f"{ENG} demands --run", "required": False}], "full": []})
+        res = eng(self.tmp, "verify", "--profile", "fast")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("optional command:demands fail", res.stdout)
+
+    def test_a_check_may_run_another_repositorys_demands(self):
+        other = Path(tempfile.mkdtemp(prefix="eng-other-"))
+        self.addCleanup(shutil.rmtree, other, ignore_errors=True)
+        (other / ".agents").mkdir(parents=True)
+        run(["git", "init", "-q"], cwd=other)
+        (other / ".agents" / "DEMANDS.md").write_text("## Quality\n\n- Fine — verify: `true`\n")
+        self.demands(f"- The other one passes — verify: `{ENG} --root {other} demands --run`")
+        res = eng(self.tmp, "demands", "--run")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+
+    def test_verify_reports_what_a_person_must_look_at_and_a_gate_that_skips_the_demands(self):
+        self.demands("- Tests pass — verify: `true`\n- Looks calm — review: the changed screens")
+        self.install_config({"fast": [{"name": "t", "run": "true"}], "full": []})
+        res = eng(self.tmp, "verify", "--profile", "fast")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertIn("this profile does not run `eng demands --run`", res.stdout)
+        self.install_config({"fast": [{"name": "demands", "run": f"{ENG} demands --run"}], "full": []})
+        res = eng(self.tmp, "verify", "--profile", "fast")
+        self.assertEqual(res.returncode, 0, res.stdout + res.stderr)
+        self.assertNotIn("does not run", res.stdout)
+        self.assertIn("demand needs a person to look: Looks calm: the changed screens", res.stdout)
+
+
+class DetectStackTests(EngTestCase):
+    def test_the_installed_kit_is_not_the_projects_language(self):
+        self.repo.write(".agents/lib/eng.py", "X = 1\n")
+        self.repo.write("server.mjs", "export const a = 1\n")
+        self.repo.init()
+        stacks = json.loads(eng(self.tmp, "detect", "--json").stdout)["stacks"]
+        self.assertEqual([s["language"] for s in stacks], ["JavaScript"])
+
+
 class TaskCheckTests(EngTestCase):
     """`eng task check`: every acceptance criterion names a check, and --run executes them."""
 
@@ -1811,7 +1904,7 @@ class HarnessHookTests(EngTestCase):
     def test_bootstrap_checklist_is_installed(self):
         self.install()
         text = (self.tmp / ".agents" / "BOOTSTRAP.md").read_text()
-        for step in ("eng doctor", "eng verify --profile fast", "AGENTS.md", "eng map"):
+        for step in ("eng doctor", "eng verify --profile fast", "AGENTS.md", "eng map", "DEMANDS.md"):
             self.assertIn(step, text)
 
     def test_claude_guard_flag_is_an_alias(self):

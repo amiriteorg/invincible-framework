@@ -46,6 +46,7 @@ and task skills are in `.agents/skills/`.
 
 - Fast check: `./.agents/bin/eng verify --profile fast`
 - Full check, including security scans: `./.agents/bin/eng verify --profile full`
+- Owner's demands: meet every line of `.agents/DEMANDS.md` when it exists; only the owner changes one.
 - Change impact (before editing): `./.agents/bin/eng impact --base origin/main`
 - Isolated work: `./.agents/bin/eng worktree create <task>` creates `.worktrees/<task>`.
 - Evidence: `.agents/evidence/` is hash-chained. Verify it with `./.agents/bin/eng evidence verify`.

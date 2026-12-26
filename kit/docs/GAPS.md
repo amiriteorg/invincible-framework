@@ -103,6 +103,10 @@ not a proof of correctness or security.
 19. **Apple platforms.** `eng apple` was exercised on real iOS/iPadOS/macOS and watchOS apps
     (Xcode 27.2); tvOS and visionOS destinations are covered by unit tests only (no runtimes installed). UI tests, screenshots and
     archive/notarization are guided by the skill, not automated.
+20. **A demand is only as good as its check.** `eng demands` runs the command written beside each line of
+    `.agents/DEMANDS.md`; it cannot tell whether that command would notice the demand being broken, and
+    nothing in the kit scores how a screen looks. Demands marked `review:` are listed for a person
+    and never counted as met.
 
 ## Next improvements
 

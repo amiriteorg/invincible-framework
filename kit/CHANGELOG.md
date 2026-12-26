@@ -1,5 +1,19 @@
 # Changelog
 
+## 1.30.0 — unreleased
+
+- **Your demands, in the gate.** `.agents/DEMANDS.md` holds what the owner asks of every change: quality,
+  speed, look and rules, in the owner's words. Each line names a command that fails when it is broken,
+  or what a person has to look at. `eng demands` refuses a line with neither, `eng demands --run`
+  runs the commands, and `eng verify` lists what still needs a person, and says so when a profile
+  leaves the demands out. Setup (`BOOTSTRAP.md`, step 4) asks for them; an upgrade never touches the file.
+- **`eng verify` names an optional command that failed.** A command with `"required": false` could fail
+  and leave no trace in the verdict; it is now listed as unverified.
+- **`eng detect` no longer counts the installed kit.** A small Node project was reported as Python,
+  because `.agents/` was counted and `.mjs` was not.
+- **invincible.run writes the setup prompt.** Pick your agents, what you are building and what you
+  expect of it, and copy one prompt. Nothing you type leaves the page.
+
 ## 1.29.0 — 2026-12-12
 
 - **Codex plugin.** `codex plugin marketplace add amiriteorg/invincible-framework`, then
