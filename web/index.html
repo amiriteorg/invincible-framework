@@ -3,150 +3,207 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Invincible — engineering standard for coding agents</title>
-<meta name="description" content="The engineering standard and control kit for coding agents: one standard, the eng CLI with hash-chained evidence, {{SKILLCOUNT}} task skills, guard hooks and a pinned CI gate. One command to install.">
+<title>Invincible: set up your coding agents</title>
+<meta name="description" content="Pick your coding agents, say what you expect of your projects in quality, speed and look, and paste one prompt. Invincible installs the rules and the checks that hold your agents to it.">
 <meta name="color-scheme" content="light dark">
 <link rel="canonical" href="https://invincible.run/">
 <link rel="icon" href="/assets/favicon.svg" type="image/svg+xml">
 <link rel="apple-touch-icon" href="/assets/apple-touch-icon.png">
+<link rel="preload" href="/assets/fonts/archivo.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="preload" href="/assets/fonts/geist.woff2" as="font" type="font/woff2" crossorigin>
 <link rel="stylesheet" href="/assets/styles.css">
 <link rel="alternate" type="text/plain" href="/llms.txt" title="llms.txt">
 <meta property="og:title" content="Invincible">
-<meta property="og:description" content="The engineering standard and control kit for coding agents.">
+<meta property="og:description" content="Tell your coding agents what good looks like, and have them prove it.">
 <meta property="og:url" content="https://invincible.run/">
 <meta property="og:type" content="website">
-<script src="/assets/app.js" defer></script>
+<noscript><link rel="stylesheet" href="/assets/noscript.css"></noscript>
+<script type="module" src="/assets/setup.js"></script>
 </head>
 <body>
 <a class="skip" href="#main">Skip to content</a>
 <header class="top wrap">
   <a class="mark" href="/" aria-label="Invincible home"><svg viewBox="14 14 72 72" aria-hidden="true"><polygon points="22,14 78,14 78,30 59,30 59,70 78,70 78,86 22,86 22,70 41,70 41,30 22,30"/></svg>Invincible</a>
-  <span class="ver">v{{VERSION}}</span>
+  <nav aria-label="Site"><a href="#checks">What it checks</a><a href="#install">Install</a><a href="https://github.com/amiriteorg/invincible-framework">GitHub</a><a class="ver" href="/kit/CHANGELOG.md">v{{VERSION}}</a></nav>
 </header>
 
-<main id="main" class="wrap">
-<section class="hero">
-  <h1>Agents that ship work you can prove.</h1>
-  <p>The engineering standard and control kit for coding agents. One standard every agent follows, a CLI that records what actually ran, {{SKILLCOUNT}} task skills, guard and stop hooks for Claude Code, Codex, Gemini CLI and Goose, a guard hook for Cursor, guard rules for OpenCode, native support in Antigravity, and a pinned CI gate. Plain files in <code>.agents/</code>; Python and git are the only runtime.</p>
-  <p class="label">Give this to your agent</p>
-  <div class="cmd prompt" role="group" aria-label="Prompt for your agent">
-    <code id="prompt">Install Invincible in this repository: run curl -fsSL https://invincible.run/install | sh, then follow .agents/BOOTSTRAP.md and report what you verified.</code>
-    <button type="button" class="copy" data-copy="#prompt" hidden>Copy</button>
-  </div>
-  <p class="label">Or run it yourself</p>
-  <div class="cmd" role="group" aria-label="Install command">
-    <code id="cmd">curl -fsSL https://invincible.run/install | sh</code>
-    <button type="button" class="copy" data-copy="#cmd" hidden>Copy</button>
-  </div>
-  <p class="label">Or add the skills to Claude Code</p>
-  <div class="cmd" role="group" aria-label="Claude Code plugin">
-    <code id="plugin">/plugin marketplace add amiriteorg/invincible-framework</code>
-    <button type="button" class="copy" data-copy="#plugin" hidden>Copy</button>
-  </div>
-  <p class="note">Then <code>/plugin install invincible@invincible</code>. <code>/invincible:install</code> adds the full kit to a repository. Gemini CLI: <code>gemini extensions install https://github.com/amiriteorg/invincible-framework</code>. Codex: <code>codex plugin marketplace add amiriteorg/invincible-framework</code>. Other agents: <code>npx skills add amiriteorg/invincible-framework</code>. Releases on <a href="https://github.com/amiriteorg/invincible-framework/releases">GitHub</a> are signed with Sigstore.</p>
-  <p class="links"><a href="#install">Options</a><a href="#standard">Read the standard</a><a href="/llms.txt">For agents</a></p>
+<main id="main">
+<section class="hero wrap">
+  <h1>Tell your agents what good looks like. Make them prove it.</h1>
+  <p>Pick your coding agents and say what you expect of your projects. You get one prompt. Paste it into your agent, and it sets up the rules and the checks that hold every later change to them.</p>
 </section>
 
-<section id="what">
-  <h2>What it does</h2>
-  <dl class="pairs">
-    <div><dt>Standard</dt><dd>One policy in <code>.agents/STANDARD.md</code>, linked from your <code>AGENTS.md</code>. Your repository's charter overrides it.</dd></div>
-    <div><dt>Gate</dt><dd><code>eng verify</code> runs the commands in <code>engineering.json</code> plus gitleaks, Semgrep, OSV and actionlint. A check that did not run is <em>skipped</em> or <em>blocked</em>, never <em>pass</em>.</dd></div>
-    <div><dt>Evidence</dt><dd>Every run is a hash-chained record of exact commands, exit codes, output hashes and git state. Agents report evidence, not confidence.</dd></div>
-    <div><dt>Isolation</dt><dd>Owned worktrees with concurrency caps, so parallel agents never share a checkout.</dd></div>
-    <div><dt>Guards</dt><dd>Git hooks block staged secrets and run the fast gate before push. Agent guards deny <code>git add -A</code>, <code>--no-verify</code> and evidence edits, and ask before stash, hard reset, clean and force push. Checked live in Claude Code, Codex, Cursor and OpenCode.</dd></div>
-    <div><dt>Stop gate</dt><dd>An agent cannot finish while its changes are unverified: <code>eng evidence fresh</code> runs as the Stop hook and sends it back to run the gate.</dd></div>
-    <div><dt>Code map</dt><dd><code>eng map</code> ranks files by PageRank over cross-file references, as Aider does. <code>eng impact</code> lists a change's dependents from the same graph, plus the tests and skills it needs.</dd></div>
-    <div><dt>Test quality</dt><dd><code>eng redgreen</code> backs out a fix and requires its new tests to fail without it and pass with it. <code>eng mutate</code> makes small changes to the code and reports the ones no test catches. An agent eval scores tasks SWE-bench style: hidden fail-to-pass tests, pass-to-pass tests, and tampering checks.</dd></div>
-    <div><dt>Supply chain</dt><dd>Actions pinned to commit SHAs, workflow audits modeled on OpenSSF Scorecard, and in-toto/SLSA provenance for releases. A CI template signs it keyless with Sigstore; it has run end to end in a real tagged release, and the result verified with cosign.</dd></div>
-    <div><dt>Platforms</dt><dd>Presets for Rust, Go, Node/TypeScript, Python, Swift, Kotlin/Java, .NET, Elixir, Ruby and Deno. <code>eng apple test</code> runs Xcode tests on iPhone, iPad, Mac, Watch, TV and Vision simulators that match the deployment target. Skills for Apple, Android, web, backend and UI work, with Liquid Glass guidance and a list of design resources whose licenses are checked.</dd></div>
-    <div><dt>Releases</dt><dd><code>eng release-check</code> refuses a dirty tree, stale evidence, missing notes or rollback, or a performance regression.</dd></div>
-  </dl>
+<div class="setup wrap">
+<form id="setup" autocomplete="off">
+  <fieldset>
+    <legend>Which agents do you use?</legend>
+    <div class="picks">
+{{AGENTPICKS}}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>What are you building?</legend>
+    <div class="picks">
+{{KINDPICKS}}
+    </div>
+  </fieldset>
+  <fieldset>
+    <legend>What do you expect of it?</legend>
+{{DEMANDPICKS}}
+    <label class="own" for="own">Anything else, one per line</label>
+    <textarea id="own" name="own" rows="3" placeholder="Prices always show in euros"></textarea>
+  </fieldset>
+  <fieldset>
+    <legend>Where?</legend>
+    <div class="picks">
+      <label><input type="radio" name="where" value="one" checked><span>One project</span></label>
+      <label><input type="radio" name="where" value="several"><span>All my projects</span></label>
+    </div>
+  </fieldset>
+</form>
+
+<section class="sheet" aria-labelledby="sheet-title">
+  <div class="sheet-top">
+    <h2 id="sheet-title">Your prompt</h2>
+    <button type="button" class="copy" data-copy="#prompt" hidden>Copy prompt</button>
+  </div>
+  <pre id="prompt" tabindex="0" aria-labelledby="sheet-title">{{PROMPT}}</pre>
+  <p class="sheet-note">Nothing you write here leaves your browser.</p>
+  <span id="prompt-status" class="quiet" role="status"></span>
+</section>
+</div>
+
+<section class="wrap split" id="next">
+  <div>
+    <h2>What happens after you paste it</h2>
+    <ol class="steps">
+      <li><strong>Your agent installs the kit.</strong> It is a folder of plain files, <code>.agents/</code>, in your project. It needs git and Python, on a Mac or Linux.</li>
+      <li><strong>It writes your demands down.</strong> Each one gets a command that fails when the demand is broken. What only a person can judge is marked for you to look at.</li>
+      <li><strong>Every later change is held to them.</strong> The checks run before code is pushed. Claude Code, Codex, Gemini CLI and Goose can't call a task finished until they have run.</li>
+      <li><strong>You see what is true.</strong> What passed, what failed, what nobody checked, and what needs your eyes.</li>
+    </ol>
+  </div>
+  <figure class="report">
+    <pre tabindex="0">$ eng demands --run
+  pass  Prices always show in euros
+  pass  No leaked keys, no known security holes
+  FAIL  The main page shows within 2.5 s on a phone
+        npm run check:speed: 3.4 s, limit 2.5 s
+  LOOK  Every changed screen works, light and dark:
+        the before and after screenshots
+eng demands: 2/3 checked demands met;
+1 needs a person to look</pre>
+    <figcaption>An example. A demand that needs your eyes is never counted as met.</figcaption>
+  </figure>
 </section>
 
-<section id="agents">
-  <h2>Agents</h2>
-  <p class="note">One command wires each agent: <code>--agents claude,codex,gemini,goose,cursor,agy,opencode --stop-gate</code>. Any other harness implements the <a href="/kit/references/harness-contract.md">harness contract</a>.</p>
+<section class="wrap" id="checks">
+  <h2>What it checks, and what it leaves to you</h2>
+  <div class="table-wrap">
+  <table class="covers">
+    <thead><tr><th scope="col">You ask for</th><th scope="col">Your agents get</th><th scope="col">Still up to you</th></tr></thead>
+    <tbody>
+      <tr><th scope="row">Quality</th><td>One command that runs your tests, type checks and linters, and scans for leaked keys and known holes. It can prove that a new test fails without the fix, and find code no test would notice breaking.</td><td>Your project's own tests. A full scan needs four free scanners; a missing one is reported, never passed over.</td></tr>
+      <tr><th scope="row">Speed</th><td>A way of working: measure first, change one thing, measure again. <code>eng perf-check</code> refuses a result that got worse than the one you accepted.</td><td>A benchmark. The kit compares your numbers and doesn't make them.</td></tr>
+      <tr><th scope="row">Look</th><td>Rules for every screen: all its states, phone to desktop, light and dark, keyboard and screen reader, your own design system, and screenshots before and after.</td><td>Taste. Nothing here scores how a screen looks, so you get the pictures.</td></tr>
+      <tr><th scope="row">Your rules</th><td>Your demands in your words, in a file agents may not loosen. Guards stop them from committing keys or everything at once, and ask before work is thrown away.</td><td>Saying what you want. Change <code>.agents/DEMANDS.md</code> whenever you like.</td></tr>
+    </tbody>
+  </table>
+  </div>
+</section>
+
+<section class="wrap" id="agents">
+  <h2>What works in which agent</h2>
   <div class="table-wrap">
 {{AGENTS}}
   </div>
+  <p class="note after">Every agent can run the checks, and the git hooks run them before a push whichever agent you use. Codex and Gemini CLI ignore a project's hooks until you trust the project. The <a href="/kit/references/harness-contract.md">agent contract</a> says how each one is connected and how to add another.</p>
 </section>
 
-<section id="commands">
-  <h2>Commands</h2>
-  <dl class="pairs cmds">
-{{COMMANDS}}
-  </dl>
+<section class="wrap" id="install">
+  <h2>Install it yourself</h2>
+  <p class="note">This sets up every agent it finds on your machine, the git hooks and the check before finishing. Run it again to upgrade: it never touches your demands or what you wrote in <code>AGENTS.md</code>.</p>
+  <div class="cmd" role="group" aria-label="Install command"><code id="cmd">curl -fsSL https://invincible.run/install | sh</code><button type="button" class="copy" data-copy="#cmd" hidden>Copy</button></div>
+  <details>
+    <summary>Options</summary>
+    <div class="inside">
+    <p class="note">Put them after <code>sh -s --</code>, such as <code>curl -fsSL https://invincible.run/install | sh -s -- --agents claude,codex --ci</code></p>
+    <dl class="pairs">
+      <div><dt><code>--agents &lt;list&gt;</code></dt><dd><code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>cursor</code>, <code>agy</code>, <code>opencode</code>, or <code>auto</code>. Your settings are kept.</dd></div>
+      <div><dt><code>--stop-gate</code></dt><dd>With <code>--agents</code>: an agent can't finish until the checks cover its changes.</dd></div>
+      <div><dt><code>--hooks</code></dt><dd>Looks for keys before a commit and runs the fast checks before a push.</dd></div>
+      <div><dt><code>--ci</code></dt><dd>Adds a GitHub Actions workflow that runs the same checks.</dd></div>
+      <div><dt><code>--minimal</code></dt><dd>The kit alone, with no hooks.</dd></div>
+      <div><dt><code>--target &lt;dir&gt;</code></dt><dd>The project to install into. Otherwise the current folder.</dd></div>
+      <div><dt><code>--force</code></dt><dd>Replaces the kit's own settings files. Never your <code>AGENTS.md</code> text.</dd></div>
+    </dl>
+    </div>
+  </details>
+  <details>
+    <summary>Only the skills, as a plugin</summary>
+    <div class="inside">
+    <p class="note">The {{SKILLCOUNT}} skills without the checks. In Claude Code, <code>/invincible:install</code> adds the rest.</p>
+    <dl class="pairs wide">
+      <div><dt>Claude Code</dt><dd><code>/plugin marketplace add amiriteorg/invincible-framework</code>, then <code>/plugin install invincible@invincible</code></dd></div>
+      <div><dt>Codex</dt><dd><code>codex plugin marketplace add amiriteorg/invincible-framework</code>, then <code>codex plugin add invincible@invincible</code></dd></div>
+      <div><dt>Gemini CLI</dt><dd><code>gemini extensions install https://github.com/amiriteorg/invincible-framework</code></dd></div>
+      <div><dt>Others</dt><dd><code>npx skills add amiriteorg/invincible-framework</code></dd></div>
+    </dl>
+    </div>
+  </details>
+  <details>
+    <summary>Read it before you run it</summary>
+    <div class="inside"><p class="note">The installer checks the kit's SHA-256 before it writes anything. To review it first, download the <a href="/invincible-kit.tar.gz">tarball</a> (<a href="/invincible-kit.tar.gz.sha256">SHA-256</a>) or <a href="/invincible-kit.zip">zip</a> and run its <code>install.sh</code>. Releases on <a href="https://github.com/amiriteorg/invincible-framework/releases">GitHub</a> are signed with Sigstore.</p></div>
+  </details>
 </section>
 
-<section id="skills">
-  <h2>Skills</h2>
-  <p class="note">Loaded by Claude Code and OpenCode from <code>.agents/skills/</code>; any harness can read them.</p>
-  <dl class="pairs">
-{{SKILLS}}
-  </dl>
-</section>
-
-<section id="rules">
-  <h2>Rules</h2>
-  <ol class="list">
-{{RULES}}
-  </ol>
-</section>
-
-<section id="lifecycle">
-  <h2>Lifecycle</h2>
-  <ol class="list">
-{{LIFECYCLE}}
-  </ol>
-</section>
-
-<section id="install">
-  <h2>Install</h2>
-  <p class="note">With no options, the installer applies the recommended setup: every agent installed on the machine or configured in the repository is wired (<code>--agents auto</code>), the stop gate is on, and git hooks are enabled. The agent then completes <a href="/kit/BOOTSTRAP.md"><code>.agents/BOOTSTRAP.md</code></a>: real gate commands, the charter filled from evidence, a code map and a recorded baseline.</p>
-  <dl class="pairs">
-    <div><dt><code>--target &lt;dir&gt;</code></dt><dd>Repository to install into. Default: the current directory.</dd></div>
-    <div><dt><code>--minimal</code></dt><dd>The kit only: no agent hooks, no git hooks.</dd></div>
-    <div><dt><code>--hooks</code></dt><dd>Pre-commit secret guard and pre-push fast gate.</dd></div>
-    <div><dt><code>--ci</code></dt><dd>Adds <code>.github/workflows/agent-verify.yml</code> with pinned scanners.</dd></div>
-    <div><dt><code>--agents &lt;list&gt;</code></dt><dd>Wires <code>claude</code>, <code>codex</code>, <code>gemini</code>, <code>goose</code>, <code>cursor</code>, <code>agy</code>, <code>opencode</code>, or <code>auto</code>: guard, edit-check and stop hooks plus instruction files, keeping your settings.</dd></div>
-    <div><dt><code>--stop-gate</code></dt><dd>With <code>--agents</code>: the agent cannot finish until evidence covers its changes.</dd></div>
-    <div><dt><code>--force</code></dt><dd>Overwrites kit-owned config. Never touches your <code>AGENTS.md</code> text.</dd></div>
-  </dl>
-  <div class="cmd small"><code>curl -fsSL https://invincible.run/install | sh -s -- --agents claude,codex --ci</code></div>
-  <p class="note after">Re-run to upgrade. The installer checks the kit's SHA-256 before writing, appends one marked section to <code>AGENTS.md</code>, and writes a starter <code>engineering.json</code> from your build files. Then run <code>./.agents/bin/eng doctor</code> and fill the TODOs in <code>AGENTS.md</code>. To review first, download the <a href="/invincible-kit.tar.gz">tarball</a> (<a href="/invincible-kit.tar.gz.sha256">sha256</a>) or <a href="/invincible-kit.zip">zip</a> and run its <code>install.sh</code>.</p>
-</section>
-
-<section id="limits">
-  <h2>Limits</h2>
-  <p class="note">A green gate is evidence about the checks that ran, not proof of correctness. What the kit does not do yet:</p>
-  <ul class="list plain">
-{{LIMITS}}
-  </ul>
-  <p class="links"><a href="/kit/docs/GAPS.md">Full gap list</a></p>
-</section>
-
-<section id="standard">
-  <h2>The standard</h2>
-  <details class="prose-wrap">
-    <summary>Read STANDARD.md</summary>
-    <article class="prose">
+<section class="wrap" id="reference">
+  <h2>Everything in the kit</h2>
+  <details id="standard">
+    <summary>The standard every agent follows</summary>
+    <article class="prose inside">
 {{STANDARD}}
     </article>
   </details>
+  <details id="skills">
+    <summary>{{SKILLCOUNT}} skills, loaded when a task needs one</summary>
+    <dl class="pairs inside">
+{{SKILLS}}
+    </dl>
+  </details>
+  <details id="commands">
+    <summary>Commands</summary>
+    <dl class="pairs cmds inside">
+{{COMMANDS}}
+    </dl>
+  </details>
   <details class="tree">
-    <summary>Files in the kit ({{FILECOUNT}})</summary>
+    <summary>All {{FILECOUNT}} files</summary>
     <ul>
 {{TREE}}
     </ul>
   </details>
 </section>
+
+<section class="wrap" id="limits">
+  <h2>What it can't do</h2>
+  <p class="note">Passing checks tell you about the checks that ran. They don't prove the code is right. Known gaps:</p>
+  <details>
+    <summary>{{LIMITCOUNT}} gaps</summary>
+    <ul class="list plain inside">
+{{LIMITS}}
+    </ul>
+  </details>
+  <p class="links"><a href="/kit/docs/GAPS.md">Each gap in full</a></p>
+</section>
 </main>
 
-<footer class="foot wrap">
-  <p>Invincible {{VERSION}} combines the CREED <code>eng</code> kit with the agentic engineering standard. It borrows ideas from Aider (the repository map), SWE-bench (the eval scoring), in-toto, SLSA and Sigstore (provenance), OpenSSF Scorecard (the workflow audits), mutation-testing tools such as PIT and mutmut, Ponytail (the reuse-before-writing ladder), Superpowers (red-green proof of a fix), BMAD-METHOD (skill-trigger evals), and T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight. That does not mean those projects implement every practice here.</p>
-  <p class="links"><a href="/llms.txt">llms.txt</a><a href="/STANDARD.md">STANDARD.md</a><a href="/kit/CHANGELOG.md">Changelog</a><a href="/invincible-kit.tar.gz">Kit</a></p>
+<footer class="foot">
+  <div class="wrap">
+  <p>To run your agents from your phone, tablet and computer, see <a href="https://invincible.sh">Invincible Wrangler</a>.</p>
+  <p class="links"><a href="/llms.txt">llms.txt</a><a href="/STANDARD.md">STANDARD.md</a><a href="/kit/CHANGELOG.md">Changelog</a><a href="https://github.com/amiriteorg/invincible-framework">GitHub</a></p>
+  <p class="credits">Invincible combines the CREED <code>eng</code> kit with the agentic engineering standard. It borrows ideas from Aider (the repository map), SWE-bench (the eval scoring), in-toto, SLSA and Sigstore (provenance), OpenSSF Scorecard (the workflow audits), mutation-testing tools such as PIT and mutmut, Ponytail (the reuse-before-writing ladder), Superpowers (red-green proof of a fix), BMAD-METHOD (skill-trigger evals), and T3 Code, SolidCraft, Decepticon, Magnitude and Hindsight. That does not mean those projects implement every practice here.</p>
+  </div>
 </footer>
 </body>
 </html>

@@ -7,6 +7,7 @@ import { join, dirname, relative } from 'node:path';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { fileURLToPath } from 'node:url';
+import { AGENTS, DEFAULTS, DEMANDS, KINDS, offered, setupPrompt } from '../web/assets/setup.js';
 
 // A POSIX ustar archive written here rather than by tar(1): BSD and GNU tar take different flags for
 // owner and time, and this makes the same bytes on macOS and Linux. Entries are files only, owned by
@@ -141,21 +142,38 @@ const agentRows = section(contract, 'Support today').split('\n')
 if (agentRows.length < 6) fail(`harness table has ${agentRows.length} rows`);
 
 const kitFiles = walk(kit).map((p) => relative(kit, p));
-const ruleTitle = (r) => r.match(/^.*?\.(?=\s|$)/)[0].slice(0, -1);
-const ruleRest = (r) => r.slice(ruleTitle(r).length + 1).trim();
+const pick = (name, value, label, checked, attrs = '') => `<label${attrs}><input type="checkbox" name="${name}" value="${value}"${checked ? ' checked' : ''}><span>${esc(label)}</span></label>`;
+
+// The page offers exactly the agents the installer can wire.
+const wired = readFileSync(join(web, 'install.sh'), 'utf8').match(/takes agent names: ([a-z,]+)/)?.[1].split(',').sort().join();
+if (wired !== AGENTS.map(([id]) => id).sort().join()) fail(`setup.js and install.sh name different agents: ${wired}`);
 
 const blocks = {
   VERSION: esc(version),
   FILECOUNT: String(kitFiles.length),
   SKILLCOUNT: String(skills.length),
-  RULES: rules.map((r) => `<li><strong>${inline(ruleTitle(r))}.</strong>${ruleRest(r) ? ` ${inline(ruleRest(r))}` : ''}</li>`).join('\n'),
-  LIFECYCLE: lifecycle.map((s) => `<li>${inline(s)}</li>`).join('\n'),
+  LIMITCOUNT: String(limits.length),
+  PROMPT: esc(setupPrompt(DEFAULTS)),
+  AGENTPICKS: [['all', 'Every agent I have'], ...AGENTS].map(([id, label]) => pick('agent', id, label, id === 'all')).join('\n'),
+  KINDPICKS: KINDS.map(([id, label]) => pick('kind', id, label, DEFAULTS.kinds.includes(id))).join('\n'),
+  DEMANDPICKS: DEMANDS.map(({ topic, items: rows }) => `<div class="demands" role="group" aria-labelledby="topic-${topic.toLowerCase()}"><h3 id="topic-${topic.toLowerCase()}">${topic}</h3>\n`
+    + `${rows.map((d) => pick('demand', d.id, d.text, Boolean(d.on), `${d.kinds ? ` data-kinds="${d.kinds.join(' ')}"` : ''}${offered(d, DEFAULTS.kinds) ? '' : ' hidden'}`)).join('\n')}\n</div>`).join('\n'),
   COMMANDS: commands.map(([cmd, purpose]) => `<div><dt>${inline(cmd)}</dt><dd>${inline(purpose)}</dd></div>`).join('\n'),
   SKILLS: skills.map((s) => `<div><dt><a href="/kit/${s.path}">${esc(s.name)}</a></dt><dd>${inline(s.summary)}</dd></div>`).join('\n'),
+  // The contract's table in a reader's words; its own page keeps the hook names and versions.
   AGENTS: (() => {
     const [head, ...rows] = agentRows;
-    return `<table><thead><tr>${head.map((h) => `<th scope="col">${inline(h)}</th>`).join('')}</tr></thead><tbody>`
-      + rows.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${inline(c)}</th>` : `<td>${inline(c)}</td>`)).join('')}</tr>`).join('')
+    const at = (name) => (head.includes(name) ? head.indexOf(name) : fail(`harness table has no ${name} column`));
+    const has = (cell) => (/^(—|no )/.test(cell) ? 'No' : 'Yes');
+    const body = rows.filter((r) => !r[at('Instructions')].startsWith('implement')).map((r) => [
+      r[0].replace(/ \(.*\)$/, ''),
+      r[at('Instructions')].includes('not verified') ? 'Not confirmed' : 'Yes',
+      has(r[at('Guard')]),
+      has(r[at('Stop gate')]),
+      r[at('Live check')].match(/\d{4}-\d{2}-\d{2}/)?.[0] ?? 'Not yet',
+    ]);
+    return `<table><thead><tr>${['Agent', 'Reads your rules', 'Stopped from risky commands', "Can't finish unchecked", 'Tested in the real app'].map((h) => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>`
+      + body.map((r) => `<tr>${r.map((c, i) => (i === 0 ? `<th scope="row">${inline(c)}</th>` : `<td${/^No/.test(c) ? ' class="no"' : ''}>${inline(c)}</td>`)).join('')}</tr>`).join('')
       + '</tbody></table>';
   })(),
   LIMITS: limits.map((l) => `<li>${inline(l.replace(/\.$/, ''))}</li>`).join('\n'),
@@ -199,14 +217,15 @@ rmSync(stageRoot, { recursive: true, force: true });
 writeFileSync(join(out, 'llms.txt'), [
   '# Invincible',
   '',
-  `> The engineering standard and control kit for coding agents (version ${version}): a standard every agent follows, the \`eng\` CLI that records hash-chained evidence, ${skills.length} task skills, git and Claude Code guard hooks, and a pinned CI gate.`,
+  `> The engineering standard and control kit for coding agents (version ${version}): a standard every agent follows, the \`eng\` CLI that records hash-chained evidence, the owner's demands in the gate, ${skills.length} task skills, git and Claude Code guard hooks, and a pinned CI gate.`,
   '',
-  `Install into the current repository: \`curl -fsSL ${ORIGIN}/install | sh\`, then follow \`.agents/BOOTSTRAP.md\` to finish setup and report what you verified.`,
+  `Install into the current repository: \`curl -fsSL ${ORIGIN}/install | sh\`, then follow \`.agents/BOOTSTRAP.md\` to finish setup and report what you verified. Its step 4 writes what the user wants (quality, speed, look, rules) into \`.agents/DEMANDS.md\`, which \`eng demands --run\` checks.`,
   '',
   '## Start here',
   '',
   `- [STANDARD.md](${ORIGIN}/STANDARD.md): the standard; installed at .agents/STANDARD.md`,
   `- [Operation manual](${ORIGIN}/kit/README.agents.md): commands, evidence, worktrees, release checks`,
+  `- [Demands template](${ORIGIN}/kit/templates/DEMANDS.md): what the owner asks of every change, and how each is judged`,
   `- [Change lifecycle](${ORIGIN}/kit/references/change-lifecycle.md)`,
   `- [Known gaps](${ORIGIN}/kit/docs/GAPS.md): what the kit does not verify`,
   '',
