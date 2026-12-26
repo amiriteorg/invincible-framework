@@ -39,8 +39,8 @@ model, data ownership and release approvals must be answered by a person before 
 - If the request to install lists demands, use those, in the user's words. Otherwise ask, in one
   message, what matters to them about quality, speed, look and rules, and offer two or three
   suggestions for each that fit what this repository is. Do not invent a demand they did not make.
-- Copy `.agents/templates/DEMANDS.md` to `.agents/DEMANDS.md` and write one line per demand. End it
-  with `verify:` and a command that exists here, or one you add as a small script or test. See it
+- Copy `.agents/templates/DEMANDS.md` to `.agents/DEMANDS.md` and write one line per demand. End each
+  line with `verify:` and a command that exists here, or one you add as a small script or test. See it
   fail with the demand broken and pass with it met before you rely on it: try whichever the code
   isn't today on a temporary copy.
 - The command has to mean something at any moment. "Every bug fix has a test" is about a fix, not

@@ -8,7 +8,8 @@ One line each, ending in how it is judged:
 - `verify:` and a command that fails when the demand is broken. `eng demands --run` runs it.
 - `review:` and what a person has to look at, for what no command can judge. It never counts as met.
 
-A demand can have both. Add headings as needed.
+A demand can have both: it is met when the command passes and a person has looked. Add headings as
+needed.
 
 <!-- Examples. Copy what fits under a heading and put this repository's real commands in.
 

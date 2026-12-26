@@ -1072,6 +1072,13 @@ class DemandsTests(EngTestCase):
         self.assertRegex(res.stdout, r"(?m)^  pass +Works by keyboard$")
         self.assertRegex(res.stdout, r"(?m)^  LOOK +Works by keyboard: tab through each screen$")
 
+    def test_a_review_keeps_its_own_brackets_and_loses_only_the_pair_around_it(self):
+        self.demands("- Quick — review: a phone run (none installed here)\n"
+                     "- Keyboard — verify: `true` (also review: tab through it (all screens))")
+        out = eng(self.tmp, "demands", "--run").stdout
+        self.assertRegex(out, r"(?m)^  LOOK +Quick: a phone run \(none installed here\)$")
+        self.assertRegex(out, r"(?m)^  LOOK +Keyboard: tab through it \(all screens\)$")
+
     def test_a_demand_not_met_yet_is_reported_without_failing_the_gate(self):
         self.demands("- Quick — verify: `false`")
         self.install_config({"fast": [{"name": "demands", "run": f"{ENG} demands --run", "required": False}], "full": []})

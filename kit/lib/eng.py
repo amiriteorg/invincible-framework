@@ -3020,9 +3020,12 @@ def read_demands(root):
             body = re.sub(r"^\[[ xX]\]\s*", "", line[2:].strip())
             check, review = AC_VERIFY.search(body), DEMAND_REVIEW.search(body)
             ends = [m.start() for m in (check, review) if m]
+            look = review.group(1).strip() if review else None
+            if look and look.count(")") > look.count("("):  # it was written inside brackets: (also review: ...)
+                look = look[:-1].rstrip()
             out.append({"topic": topic, "text": body[:min(ends)].rstrip(" (—–-") if ends else body,
                         "verify": check.group(1).strip() if check else None,
-                        "review": review.group(1).strip(" ()") if review else None})
+                        "review": look})
     return out
 
 
