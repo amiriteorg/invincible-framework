@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.30.0 — unreleased
+## 1.30.0 — 2026-12-26
 
 - **Your demands, in the gate.** `.agents/DEMANDS.md` holds what the owner asks of every change: quality,
   speed, look and rules, in the owner's words. Each line names a command that fails when it is broken,
